@@ -2,7 +2,7 @@ name: Nightly
 
 # Cuts a nightly prerelease from main at 20:07 UTC, 05:07 in Tokyo, off the top of the hour, where GitHub delays scheduled runs most (and on demand via workflow_dispatch), named X.Y.(Z+1)-nightly.YYYYMMDD after the highest stable vX.Y.Z tag and the UTC date.
 #
-# When main's tip already carries a release or nightly tag, the run skips publishing unless workflow_dispatch sets force=true. It refuses a ref other than main, a commit main has moved past, a tag that already exists and a version the Go module proxy already serves. It builds the prebuilt nsgo archives and checksums.txt through release-assets.yml without re-running test.yml, since main receives only commits tested by the merge queue. Only after the archives build and verify cleanly does it create the annotated tag vX.Y.(Z+1)-nightly.YYYYMMDD on the built commit, publish it as a GitHub prerelease with those archives attached and announce the version to the Go module proxy. A tag created with GITHUB_TOKEN does not trigger release.yml.
+# When main's tip already carries a release or nightly tag, the run skips publishing unless workflow_dispatch sets force=true. It refuses a ref other than main, a commit main has moved past, a tag that already exists and a version the Go module proxy already serves. Each nightly's release notes cover all changes since the latest stable vX.Y.Z release rather than the previous nightly. It builds the prebuilt nsgo archives and checksums.txt through release-assets.yml without re-running test.yml, since main receives only commits tested by the merge queue. Only after the archives build and verify cleanly does it create the annotated tag vX.Y.(Z+1)-nightly.YYYYMMDD on the built commit, publish it as a GitHub prerelease with those archives attached and announce the version to the Go module proxy. A tag created with GITHUB_TOKEN does not trigger release.yml.
 
 on:
   schedule:
@@ -105,7 +105,8 @@ jobs:
           esac
 
           short_sha=$(git rev-parse --short HEAD)
-          prev_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' HEAD 2>/dev/null || true)
+          # Always diff against the latest stable vX.Y.Z release reachable from HEAD, not a prior nightly or other prerelease.
+          prev_tag=$(git tag --merged HEAD --sort=-v:refname | awk '!found && /^v[0-9]+\.[0-9]+\.[0-9]+$/ { print; found = 1 }')
           {
             echo "Nightly prerelease built from \`main\` at \`$short_sha\`."
             echo
@@ -132,7 +133,25 @@ jobs:
               echo "### Changes since $prev_tag"
               echo
               if [ -n "$commits" ]; then
-                printf '%s\n' "$commits"
+                # Keep the release body under GitHub's 125,000-character limit on long release cycles.
+                printf '%s\n' "$commits" | awk -v limit=120000 '
+                  {
+                    n = length($0) + 1
+                    if (!truncated && bytes + n <= limit) {
+                      print
+                      bytes += n
+                    } else {
+                      truncated = 1
+                      omitted++
+                    }
+                  }
+                  END {
+                    if (omitted > 0) {
+                      noun = omitted == 1 ? "commit" : "commits"
+                      printf "\n...and %d earlier %s (see the full changelog below).\n", omitted, noun
+                    }
+                  }
+                '
               else
                 echo "No new commits since \`$prev_tag\`."
               fi
