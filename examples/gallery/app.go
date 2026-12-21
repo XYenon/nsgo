@@ -436,7 +436,7 @@ func Root(cx *core.Scope) core.Node {
 			default:
 				children = []core.Node{g.phone(cx), g.searchDialog(cx), g.toastView(wide)}
 			}
-			return core.View{Style: fillPage.WithColor(core.ColorText), StyleFunc: func() core.Style { return core.Style{}.WithBg(ui.Chrome(cx)) }, Children: children}
+			return core.View{Style: fillPage.Merge(core.Style{Color: core.ColorText}), StyleFunc: func() core.Style { return core.Style{Background: ui.Chrome(cx)} }, Children: children}
 		})
 	})
 }
@@ -649,11 +649,11 @@ func (g *gallery) home(cx *core.Scope, i int) core.Node {
 		parts := []core.Node{
 			core.HStack(
 				core.Style{AlignItems: core.AlignBaseline, Padding: core.Symmetric(0, 4)},
-				core.Text{Content: grp.title(tr), Role: core.RoleHeader, Style: core.Style{FlexGrow: 1, FontSize: 13, FontWeight: core.FontWeightSemibold, LetterSpacing: 0.4, TextTransform: core.TextTransformUppercase}.WithColor(core.ColorTextMuted)},
-				core.Text{Content: itoa(len(grp.demos)), Style: core.Style{FontSize: 12, FontFamily: ui.Mono}.WithColor(ui.ColorFaint)},
+				core.Text{Content: grp.title(tr), Role: core.RoleHeader, Style: core.Style{FlexGrow: 1, FontSize: 13, FontWeight: core.FontWeightSemibold, LetterSpacing: 0.4, TextTransform: core.TextTransformUppercase, Color: core.ColorTextMuted}},
+				core.Text{Content: itoa(len(grp.demos)), Style: core.Style{FontSize: 12, FontFamily: ui.Mono, Color: ui.ColorFaint}},
 			),
 			core.VStack(
-				core.Style{CornerRadius: ui.RadiusCard, BorderCurve: core.BorderCurveContinuous, Overflow: core.Hidden}.WithBorder(1, core.ColorBorder).WithBg(core.ColorSurface),
+				core.Style{CornerRadius: ui.RadiusCard, BorderCurve: core.BorderCurveContinuous, Overflow: core.Hidden, BorderWidth: 1, BorderColor: core.ColorBorder, Background: core.ColorSurface},
 				rows...,
 			),
 		}
@@ -680,13 +680,13 @@ func demoRow(cx *core.Scope, d demo, first bool, open func()) core.Node {
 		IconTile{Icon: d.icon, Size: 38},
 		core.VStack(
 			core.Style{FlexGrow: 1, Gap: 2},
-			core.Text{Content: d.title(tr), Style: core.Style{FontSize: 16, FontWeight: core.FontWeightMedium}.WithColor(core.ColorText)},
-			core.Text{Content: d.detail(tr), MaxLines: 2, Style: core.Style{FontSize: 13, LineHeight: 18}.WithColor(core.ColorTextMuted)},
+			core.Text{Content: d.title(tr), Style: core.Style{FontSize: 16, FontWeight: core.FontWeightMedium, Color: core.ColorText}},
+			core.Text{Content: d.detail(tr), MaxLines: 2, Style: core.Style{FontSize: 13, LineHeight: 18, Color: core.ColorTextMuted}},
 		),
-		core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}.WithColor(ui.ColorFaint)},
+		core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: ui.ColorFaint}},
 	)
 	if !first {
-		row.Style = row.Style.WithBorderTop(1, ui.ColorLine)
+		row.Style.Borders.Top, row.Style.BorderColors.Top = 1, ui.ColorLine
 	}
 	return core.View{OnPress: func(core.PressEvent) { open() }, Role: core.RoleButton, Label: d.title(tr), TestID: "nav-" + d.name, Children: []core.Node{row}}
 }
@@ -783,12 +783,12 @@ func (g *gallery) demoTitle() core.Node {
 		d, _ := findDemo(name)
 		return core.Func(func(cx *core.Scope) core.Node {
 			tr := locales.For(cx)
-			group := core.Text{Content: groupOf(tr, name), MaxLines: 1, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold}.WithColor(core.ColorText)}
-			title := core.Text{Content: d.title(tr), MaxLines: 1, Role: core.RoleHeader, TestID: "title", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, FlexShrink: core.Shrink(1)}.WithColor(core.ColorText)}
+			group := core.Text{Content: groupOf(tr, name), MaxLines: 1, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: core.ColorText}}
+			title := core.Text{Content: d.title(tr), MaxLines: 1, Role: core.RoleHeader, TestID: "title", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, FlexShrink: core.Shrink(1), Color: core.ColorText}}
 			return core.HStack(
 				core.Style{Gap: 4},
 				group,
-				core.Text{Content: "/", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold}.WithColor(core.ColorText)},
+				core.Text{Content: "/", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: core.ColorText}},
 				title,
 			)
 		})

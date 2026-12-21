@@ -149,7 +149,9 @@ func (n NumberInput) look(cx *core.Scope, in base.NumberInput) base.NumberInput 
 	}
 	if in.Scrub != nil {
 		in.ScrubStyle = TypeLabel.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, MinWidth: core.Pt(ButtonHeight - 6),
-			Padding: core.Edges{Left: 8}, Cursor: core.CursorColResize}).WithColor(core.ColorTextMuted)
+			Padding: core.Edges{Left: 8}, Cursor: core.CursorColResize,
+			Color: core.ColorTextMuted,
+		})
 		in.InputStyle.Padding.Left = 4
 	}
 	if !n.HideSteppers {
@@ -178,9 +180,9 @@ func (n NumberInput) minWidth(cx *core.Scope, handle bool) core.Points {
 // handle is what the leading handle shows.
 func (n NumberInput) handle(_ *core.Scope) core.Node {
 	if n.Leading != nil {
-		return core.Icon{SVGFunc: n.Leading, Style: core.Style{Width: core.Pt(iconSize - 2), Height: core.Pt(iconSize - 2)}.WithColor(core.ColorTextMuted)}
+		return core.Icon{SVGFunc: n.Leading, Style: core.Style{Width: core.Pt(iconSize - 2), Height: core.Pt(iconSize - 2), Color: core.ColorTextMuted}}
 	}
-	return core.Text{Content: n.LeadingText, MaxLines: 1, Style: TypeLabel.WithColor(core.ColorTextMuted)}
+	return core.Text{Content: n.LeadingText, MaxLines: 1, Style: TypeLabel.Merge(core.Style{Color: core.ColorTextMuted})}
 }
 
 // steppers draws in's buttons: stacked chevrons, or a minus and a plus in

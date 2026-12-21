@@ -1873,7 +1873,12 @@ var (
 )
 
 // PaintColor paints with c.
-func PaintColor(c Color) Paint { return Paint{kind: colorPaint, color: c} }
+func PaintColor(c Color) Paint {
+	if d := DeferredColorOf(c); d.IsSet() {
+		return PaintDeferred(d)
+	}
+	return Paint{kind: colorPaint, color: c}
+}
 
 // PaintDeferred paints with d, resolved against the view's text color.
 func PaintDeferred(d DeferredColor) Paint {

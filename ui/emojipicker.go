@@ -102,7 +102,7 @@ func (p EmojiPicker) Render(cx *core.Scope) core.Node {
 					}
 				},
 				OnPress:  func(core.PressEvent) { ref.SetQuery("") },
-				Children: []core.Node{core.Icon{SVGFunc: lucide.X, Style: core.Style{Width: core.Pt(13), Height: core.Pt(13)}.WithColor(core.ColorTextMuted)}},
+				Children: []core.Node{core.Icon{SVGFunc: lucide.X, Style: core.Style{Width: core.Pt(13), Height: core.Pt(13), Color: core.ColorTextMuted}}},
 			}
 		},
 	}
@@ -185,7 +185,7 @@ func (p EmojiPicker) Render(cx *core.Scope) core.Node {
 				FocusWithin: &core.Style{BorderColor: colors.Accent()},
 			}
 		},
-		SearchPrefix: core.Icon{SVGFunc: lucide.Search, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}.WithColor(core.ColorTextMuted)},
+		SearchPrefix: core.Icon{SVGFunc: lucide.Search, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}},
 		SearchSuffix: clearBtn,
 		SearchField: func(in core.Input) core.Node {
 			in.Style = TypeBody.Merge(core.Style{
@@ -241,7 +241,8 @@ func (p EmojiPicker) Render(cx *core.Scope) core.Node {
 		SectionStyle: TypeCaption.Merge(core.Style{
 			Padding:    core.Edges{Top: 8, Right: 4, Bottom: 4, Left: 4},
 			FontWeight: Medium,
-		}).WithColor(core.ColorTextMuted),
+			Color:      core.ColorTextMuted,
+		}),
 		RowStyle: core.Style{
 			Gap:    2,
 			Margin: core.Edges{Bottom: 2},
@@ -272,7 +273,7 @@ func (p EmojiPicker) Render(cx *core.Scope) core.Node {
 				core.Text{
 					LiveRegion:  core.LiveRegionPolite,
 					ContentFunc: func() string { return locales.EmojiNoMatches(cx) },
-					Style:       TypeBody.Merge(core.Style{TextAlign: core.TextAlignCenter}).WithColor(core.ColorTextMuted),
+					Style:       TypeBody.Merge(core.Style{TextAlign: core.TextAlignCenter, Color: core.ColorTextMuted}),
 				},
 			},
 		},
@@ -367,7 +368,7 @@ func (p EmojiPicker) Render(cx *core.Scope) core.Node {
 						}
 						return ""
 					},
-					Style: TypeCaption.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}).WithColor(core.ColorTextMuted),
+					Style: TypeCaption.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorTextMuted}),
 				},
 			},
 		}

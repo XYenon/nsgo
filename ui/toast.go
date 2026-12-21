@@ -514,7 +514,7 @@ func toastLeading(c ToastContent) core.Node {
 		return c.Leading
 	}
 	var name func() *core.SVG
-	var tint core.DeferredColor
+	var tint core.Color
 	switch c.Type {
 	case ToastInfo:
 		name, tint = lucide.Info, core.ColorAccent
@@ -528,5 +528,5 @@ func toastLeading(c ToastContent) core.Node {
 		return nil
 	}
 	return core.View{Style: core.Style{Height: core.Pt(18), JustifyContent: core.JustifyCenter},
-		Children: []core.Node{core.Icon{SVGFunc: name, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}.WithColor(tint)}}}
+		Children: []core.Node{core.Icon{SVGFunc: name, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), Color: tint}}}}
 }

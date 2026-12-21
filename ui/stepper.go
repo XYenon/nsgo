@@ -260,10 +260,10 @@ func (s Stepper) connector(cx *core.Scope, i int, current func() int, delay func
 			Left: core.Pt(stepMarker + stepHalo + stepGap/2), Right: core.Pt(stepHalo + stepGap/2)}
 		fill = core.Style{TransformOrigin: core.ObjectPosition{X: core.PositionAxis{Offset: core.Pct(0)}}}
 	}
-	track.CornerRadius, track.Overflow = stepTrack/2, core.Hidden
+	track.CornerRadius, track.Overflow, track.Background = stepTrack/2, core.Hidden, core.ColorBorder
 	fill.Position, fill.Left, fill.Right, fill.Top, fill.Bottom = core.Absolute, core.Pt(0), core.Pt(0), core.Pt(0), core.Pt(0)
 	vertical := s.Vertical
-	return core.View{PointerEvents: core.PointerEventsNone, Style: track.WithBg(core.ColorBorder), Children: []core.Node{
+	return core.View{PointerEvents: core.PointerEventsNone, Style: track, Children: []core.Node{
 		core.View{Style: fill, StyleFunc: func() core.Style {
 			// A scale of 0 is unset, so an empty track scales to almost none.
 			scale := float32(0.0001)
@@ -364,7 +364,7 @@ func (s Stepper) caption(cx *core.Scope, current func() int) core.Node {
 		}
 		return StepperStep{}, false
 	}
-	title := core.Text{Style: TypeLabel.WithColor(core.ColorText), ContentFunc: func() string {
+	title := core.Text{Style: TypeLabel.Merge(core.Style{Color: core.ColorText}), ContentFunc: func() string {
 		if st, ok := step(); ok {
 			return st.Label
 		}

@@ -148,13 +148,13 @@ func (i MenuItem) Render(cx *core.Scope) core.Node {
 		text = ""
 	}
 	children = append(children, core.Text{Content: text, ContentFunc: i.TextFunc, MaxLines: 1,
-		Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)}).WithColor(fg)})
+		Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Color: fg})})
 	if i.Shortcut != "" && !base.OnSheet(cx) {
 		children = append(children, core.Show{
 			When: func() bool { return showShortcuts(cx) },
 			Then: func(cx *core.Scope) core.Node {
 				return core.Text{ContentFunc: func() string { return cx.KeyLabel(i.Shortcut) }, MaxLines: 1,
-					Style: TypeCaption.Merge(core.Style{Margin: core.Edges{Left: 16}}).WithColor(core.ColorTextMuted)}
+					Style: TypeCaption.Merge(core.Style{Margin: core.Edges{Left: 16}, Color: core.ColorTextMuted})}
 			},
 		})
 	}
@@ -170,7 +170,7 @@ type MenuSeparator struct{}
 
 // Render implements core.Node.
 func (MenuSeparator) Render(*core.Scope) core.Node {
-	return base.MenuSeparator{Style: core.Style{Height: core.Pt(1), Margin: core.Symmetric(4, 8)}.WithBg(ColorLine)}
+	return base.MenuSeparator{Style: core.Style{Height: core.Pt(1), Margin: core.Symmetric(4, 8), Background: ColorLine}}
 }
 
 // menuRowHeight and sheetRowHeight are the height of a row in a popup and
@@ -215,10 +215,10 @@ func menuLeading(cx *core.Scope, icon func() *core.SVG, checked func() bool) []c
 				return core.Style{Opacity: core.Alpha(0)}
 			}
 			return core.Style{}
-		}, Children: []core.Node{core.Icon{SVGFunc: lucide.Check, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size)}.WithColor(core.ColorText)}}})
+		}, Children: []core.Node{core.Icon{SVGFunc: lucide.Check, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), Color: core.ColorText}}}})
 	}
 	if icon != nil {
-		out = append(out, core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size)}.WithColor(core.ColorTextMuted)})
+		out = append(out, core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(size), Height: core.Pt(size), Color: core.ColorTextMuted}})
 	}
 	return out
 }
@@ -230,6 +230,6 @@ type MenuLabel struct{ Text string }
 func (l MenuLabel) Render(*core.Scope) core.Node {
 	return core.Text{
 		Content: l.Text,
-		Style:   core.Style{FontSize: 11.5, FontWeight: Medium, Padding: core.Edges{Top: 6, Right: 8, Bottom: 3, Left: 8}}.WithColor(core.ColorTextMuted),
+		Style:   core.Style{FontSize: 11.5, FontWeight: Medium, Padding: core.Edges{Top: 6, Right: 8, Bottom: 3, Left: 8}, Color: core.ColorTextMuted},
 	}
 }

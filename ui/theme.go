@@ -16,7 +16,7 @@ type Colors struct{ cx *core.Scope }
 // ColorsOf is ui's colors where cx is.
 func ColorsOf(cx *core.Scope) Colors { return Colors{cx} }
 
-// Pass these semantic colors from core.DefaultTheme's Palette.Colors to Style.WithBg, Style.WithColor or Style.WithBorder to follow theme changes without StyleFunc closures.
+// Pass these semantic colors from core.DefaultTheme's Palette.Colors directly to core.Style color fields (Background, Color, BorderColor, etc.) to follow theme changes without StyleFunc closures.
 var (
 	ColorInset       = core.ThemeColor("inset")
 	ColorRaised      = core.ThemeColor("raised")

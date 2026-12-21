@@ -86,11 +86,11 @@ func (h HoldToConfirm) Render(cx *core.Scope) core.Node {
 		}
 		return icon()
 	}
-	face := func(c core.ColorSource) core.Node {
+	face := func(c core.Color) core.Node {
 		return core.HStack(
 			core.Style{JustifyContent: core.JustifyCenter, Gap: 8, Height: core.Pt(ButtonHeight - 2), Padding: core.Symmetric(0, 13)},
-			core.Icon{SVGFunc: svg, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}.WithColor(c)},
-			core.Text{ContentFunc: text, MaxLines: 1, Style: core.Style{FontSize: 13}.WithColor(c)},
+			core.Icon{SVGFunc: svg, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: c}},
+			core.Text{ContentFunc: text, MaxLines: 1, Style: core.Style{FontSize: 13, Color: c}},
 		)
 	}
 	content := func(fill *core.AnimatedValue) []core.Node {
@@ -115,7 +115,7 @@ func (h HoldToConfirm) Render(cx *core.Scope) core.Node {
 			},
 			OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) },
 			// The fill clips its face, which stays where the button's is.
-			Children: []core.Node{core.View{Style: fullSize.Merge(core.Style{Overflow: core.Hidden}).WithBg(fillColor), StyleFunc: slide(1),
+			Children: []core.Node{core.View{Style: fullSize.Merge(core.Style{Overflow: core.Hidden, Background: fillColor}), StyleFunc: slide(1),
 				Children: []core.Node{core.View{Style: fullSize.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}),
 					StyleFunc: slide(-1), Children: []core.Node{face(onFill)}}}}}}
 

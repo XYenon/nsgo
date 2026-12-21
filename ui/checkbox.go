@@ -59,8 +59,8 @@ func (c Checkbox) Render(cx *core.Scope) core.Node {
 				d.StrokePath(&p)
 			},
 		}}}
-	dash := core.View{Style: core.Style{Width: core.Pt(iconSize / 2), Height: core.Pt(2), CornerRadius: 1}.
-		Merge(shown(func(gs *core.GroupStyle, s *core.Style) { gs.Indeterminate = s })).WithBg(core.ColorAccentText)}
+	dash := core.View{Style: core.Style{Width: core.Pt(iconSize / 2), Height: core.Pt(2), CornerRadius: 1, Background: core.ColorAccentText}.
+		Merge(shown(func(gs *core.GroupStyle, s *core.Style) { gs.Indeterminate = s }))}
 	box := core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize), CornerRadius: RadiusSmall, BorderWidth: 1,
 		AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Transition: quick, Disabled: &core.Style{Opacity: core.Alpha(0.45)}}
 	label, labelFunc := textBinding(c.Label, c.LabelFunc, c.Text, c.TextFunc)

@@ -53,7 +53,7 @@ func salesCard(cx *core.Scope) core.Node {
 	k := func(v float64) string { return fixed(v, 0) + "k" }
 	best := slices.MaxFunc(sales, func(a, b sale) int { return cmp.Compare(total(a), total(b)) })
 	labelStyle := func() core.Style {
-		return core.Style{FontSize: 10.5, FontFamily: ui.Mono, Padding: core.Edges{Bottom: 3}, FontVariant: core.FontTabularNums}.WithColor(core.ColorTextMuted)
+		return core.Style{FontSize: 10.5, FontFamily: ui.Mono, Padding: core.Edges{Bottom: 3}, FontVariant: core.FontTabularNums, Color: core.ColorTextMuted}
 	}
 	values := func(f func(sale) float64) func() []float64 { return func() []float64 { return column(sales, f) } }
 	labels := func(f func(sale) float64) func() []string {
@@ -327,7 +327,7 @@ func bridgeCard(cx *core.Scope) core.Node {
 						return out
 					},
 					LabelStyleFunc: func() core.Style {
-						return core.Style{FontSize: 10.5, FontFamily: ui.Mono, Padding: core.Symmetric(3, 0), FontVariant: core.FontTabularNums}.WithColor(core.ColorTextMuted)
+						return core.Style{FontSize: 10.5, FontFamily: ui.Mono, Padding: core.Symmetric(3, 0), FontVariant: core.FontTabularNums, Color: core.ColorTextMuted}
 					}},
 				rightAxis(cx, 0, 40, 80, 120),
 				plot.Axis{Format: func(v float64, _ int) string {
@@ -590,8 +590,8 @@ func funnelCard(cx *core.Scope) core.Node {
 				Style:     core.Style{AlignItems: core.AlignEnd, Gap: 2, Transition: fading},
 				StyleFunc: func() core.Style { return dim(i) },
 				Children: []core.Node{
-					core.Text{Content: name, MaxLines: 1, Style: core.Style{FontSize: 11}.WithColor(core.ColorTextMuted)},
-					core.Text{ContentFunc: func() string { return count(rows.Get()[i].count) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}.WithColor(core.ColorText)},
+					core.Text{Content: name, MaxLines: 1, Style: core.Style{FontSize: 11, Color: core.ColorTextMuted}},
+					core.Text{ContentFunc: func() string { return count(rows.Get()[i].count) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums, Color: core.ColorText}},
 				},
 			},
 		))
@@ -603,7 +603,7 @@ func funnelCard(cx *core.Scope) core.Node {
 					if hover.Get() == i {
 						return dim(i).Merge(core.Style{Background: ui.Alpha(chartSeries(cx)[0], 0.22)})
 					}
-					return dim(i).WithBg(core.ColorText.Faded(0.06))
+					return dim(i).Merge(core.Style{Background: core.ColorText.Faded(0.06)})
 				},
 				Children: []core.Node{
 					core.Text{ContentFunc: func() string {
@@ -611,7 +611,7 @@ func funnelCard(cx *core.Scope) core.Node {
 							return "100%"
 						}
 						return shareText(rows.Get()[i].kept)
-					}, Style: axisText(cx).WithColor(core.ColorText)},
+					}, Style: axisText(cx).Merge(core.Style{Color: core.ColorText})},
 				},
 			},
 		))
@@ -623,9 +623,9 @@ func funnelCard(cx *core.Scope) core.Node {
 			core.Text{ContentFunc: func() string { return "−" + shareText(1-rows.Get()[k+1].kept) }, Style: axisText(cx).Merge(core.Style{FontSize: 10, Padding: core.Edges{Right: 6}, Transition: fading}), StyleFunc: func() core.Style {
 				s := dim(k + 1)
 				if leak().name == funnelStages[k+1] {
-					return s.WithColor(ui.ColorDown)
+					return s.Merge(core.Style{Color: ui.ColorDown})
 				}
-				return s.WithColor(ui.ColorFaint)
+				return s.Merge(core.Style{Color: ui.ColorFaint})
 			}},
 		))
 	}

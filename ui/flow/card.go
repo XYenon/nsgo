@@ -48,10 +48,10 @@ func (c Card) Render(cx *core.Scope) core.Node {
 		var lines core.Group
 		if c.Title != "" {
 			lines = append(lines, core.Text{Content: c.Title, MaxLines: 1,
-				Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Semibold}).WithColor(core.ColorText)})
+				Style: ui.TypeBody.Merge(core.Style{FontWeight: ui.Semibold, Color: core.ColorText})})
 		}
 		if c.Description != "" {
-			lines = append(lines, core.Text{Content: c.Description, MaxLines: 1, Style: cardSmall.WithColor(core.ColorTextMuted)})
+			lines = append(lines, core.Text{Content: c.Description, MaxLines: 1, Style: cardSmall.Merge(core.Style{Color: core.ColorTextMuted})})
 		}
 		body = lines
 	}
@@ -76,7 +76,7 @@ func (c Card) Render(cx *core.Scope) core.Node {
 		rows = append(rows, core.View{Style: core.Style{Direction: core.Row, Gap: 10}, Children: main})
 	}
 	if c.Footer != nil {
-		rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12}.Merge(cardSmall).WithColor(core.ColorTextMuted),
+		rows = append(rows, core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 12, Color: core.ColorTextMuted}.Merge(cardSmall),
 			Children: []core.Node{c.Footer}})
 	}
 	return core.View{Style: core.Style{Width: core.Pt(width), Padding: core.All(12), Gap: 10, CornerRadius: CardRadius, BorderWidth: 1},

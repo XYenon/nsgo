@@ -548,10 +548,7 @@ func (t *Tree) screenConfig(n *node) driver.ScreenConfig {
 	header := sn.headerClass.Merge(sn.headerStyle)
 	hdc := header.deferred()
 	pal := n.palette()
-	titleColor := header.Color
-	if hdc.Color.IsSet() {
-		titleColor = driver.ResolveDeferredColor(hdc.Color, n.color, pal)
-	}
+	titleColor := resolveColorPair(header.Color, hdc.Color, n.color, pal)
 	ink := cmpOr(titleColor, n.color)
 	c := driver.ScreenConfig{
 		Title:             sn.title,

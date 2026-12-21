@@ -735,7 +735,8 @@ func (t *Tree) resolveNode(n *node, inherited textFields, inheritedPS *Scope, fo
 			t.setPaletteSub(n, b, wantInk, wantPalette)
 		}
 		inherited = n.style.inheritWithPalette(inherited, pal)
-		if n.style.Color != 0 || (n.style.DeferredColors != nil && n.style.DeferredColors.Color.IsSet() && !n.style.DeferredColors.Color.IsCurrentColor()) {
+		colDef := effectiveDeferred(n.style.Color, n.style.deferred().Color)
+		if (n.style.Color != 0 && !colDef.IsSet()) || (colDef.IsSet() && !colDef.IsCurrentColor()) {
 			inherited.paletteColor = false
 			inheritedPS = nil
 		}
@@ -1710,7 +1711,7 @@ func makeTextContent(text *driver.AttributedText, prepared driver.PreparedText, 
 
 // unpadLines maps the engine's byte ranges to the spans supplied by the app, counting real attachments and hidden text. The layout may reuse its slice.
 func (tn *textNode) unpadLines(lines []TextLine) []TextLine {
-	if len(tn.text.Attachments) == tn.attachments {
+	if len(tn.text.Attachments) == int(tn.attachments) {
 		return lines
 	}
 	text := tn.text.Text

@@ -27,7 +27,7 @@ func exits(cx *core.Scope) core.Node {
 						return core.Style{Background: tone(), Shadows: fin.Knob().Shadows}
 					},
 					Children: []core.Node{
-						core.Text{Content: tr.AnimChangesSaved(), Style: core.Style{FontSize: 14, FontWeight: core.FontWeightSemibold}, StyleFunc: func() core.Style { return core.Style{}.WithColor(onTone(cx)()) }},
+						core.Text{Content: tr.AnimChangesSaved(), Style: core.Style{FontSize: 14, FontWeight: core.FontWeightSemibold}, StyleFunc: func() core.Style { return core.Style{Color: onTone(cx)()} }},
 					},
 				}
 			}},
@@ -64,7 +64,7 @@ func sharedElements(cx *core.Scope) core.Node {
 				return core.Style{Background: tones[i%len(tones)](), Shadows: fin.Knob().Shadows}
 			},
 			Children: []core.Node{
-				core.Text{Content: itoa(i + 1), Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold}, StyleFunc: func() core.Style { return core.Style{}.WithColor(onTone(cx)()) }},
+				core.Text{Content: itoa(i + 1), Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold}, StyleFunc: func() core.Style { return core.Style{Color: onTone(cx)()} }},
 			},
 		}
 		v.MatchID = "tile-" + itoa(i)
@@ -111,7 +111,7 @@ func resistingDrags(cx *core.Scope) core.Node {
 	shown := core.Resist(x, -reach, reach, 160)
 	knobView := core.View{
 		TestID:    "resist-knob",
-		Style:     core.Style{Width: core.Pt(knob), Height: core.Pt(knob), CornerRadius: knob / 2, Position: core.Absolute, Animated: &core.AnimatedStyle{TranslateX: shown}}.WithBg(core.ColorAccent),
+		Style:     core.Style{Width: core.Pt(knob), Height: core.Pt(knob), CornerRadius: knob / 2, Position: core.Absolute, Animated: &core.AnimatedStyle{TranslateX: shown}, Background: core.ColorAccent},
 		StyleFunc: func() core.Style { return fin.Knob().Style() },
 	}
 	knobView.PanValues = core.AnimatedXY{X: x}
@@ -124,7 +124,7 @@ func resistingDrags(cx *core.Scope) core.Node {
 	return Card{Title: tr.AnimResistingDrags(), Description: tr.AnimADragSlowsPastItsEnds(), Children: []core.Node{
 		core.VStack(
 			core.Style{Height: core.Pt(72), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter},
-			core.View{Style: core.Style{Width: core.Pt(2*reach + knob), Height: core.Pt(knob), CornerRadius: knob / 2}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder)},
+			core.View{Style: core.Style{Width: core.Pt(2*reach + knob), Height: core.Pt(knob), CornerRadius: knob / 2, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder}},
 			knobView,
 		),
 		APILine{Label: tr.AnimOnTheFrameClockNoCommits(), Names: "Resist · PanValues"},

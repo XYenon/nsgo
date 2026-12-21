@@ -57,7 +57,9 @@ func (m Meter) Render(cx *core.Scope) core.Node {
 	}}}
 	if m.Marker > 0 {
 		children = append(children, core.View{Style: core.Style{Position: core.Absolute, Left: core.Pct(float32(m.Marker * 100)), Top: core.Pt(-3),
-			Width: core.Pt(2), Height: core.Pt(12), CornerRadius: 1}.WithBg(core.ColorText)})
+			Width: core.Pt(2), Height: core.Pt(12), CornerRadius: 1,
+			Background: core.ColorText,
+		}})
 	}
-	return core.View{Style: core.Style{Height: core.Pt(6), CornerRadius: 3}.WithBg(core.ColorBorder), Children: children}
+	return core.View{Style: core.Style{Height: core.Pt(6), CornerRadius: 3, Background: core.ColorBorder}, Children: children}
 }

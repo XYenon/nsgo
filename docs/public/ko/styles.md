@@ -10,9 +10,14 @@ order: 22
 `core.Style`은 박스의 레이아웃, 외형, 텍스트를 하나의 Go 값에 담습니다. 설정하지 않은 필드는 설정되지 않은 채로 남으므로 스타일을 겹칠 수 있습니다. `Merge`는 뒤 스타일이 설정한 것만 가져가고, 자식은 텍스트 필드를 상속합니다.
 
 ```go
-card := core.Style{CornerRadius: 12, Padding: core.All(16), Gap: 12}.
-	WithBg(core.ColorSurface).
-	WithBorder(1, core.ColorBorder)
+card := core.Style{
+	Background:   core.ColorSurface,
+	CornerRadius: 12,
+	Padding:      core.All(16),
+	Gap:          12,
+	BorderWidth:  1,
+	BorderColor:  core.ColorBorder,
+}
 ```
 
 - **색**: `core.RGB`, `core.RGBA`, `core.ParseColor`. `core.Transparent`로 지웁니다.
@@ -82,21 +87,26 @@ cx.SetTheme(theme)
 
 ## 컴포넌트의 색
 
-시맨틱 색상을 `Style` 헬퍼(`WithBg`, `WithColor`, `WithBorder`, `WithBorderColor`, `WithHover`, `WithActive`, `WithSelected`, `WithFocusVisible`)에 넘기면 `StyleFunc` 없이도 테마와 화면 모드 변화에 따릅니다.
+시맨틱 테마 색상(`core.Color*`, `ui.Color*`, `core.ThemeColor`)은 `core.Color` 값으로 `Style` 필드(`Background`, `Color`, `BorderColor`, `Hover` 등)에 직접 넣을 수 있어 `StyleFunc` 없이도 테마와 화면 모드 변화에 따릅니다.
 
 ```go
-row := core.Style{Gap: 12, Padding: core.Symmetric(12, 16), CornerRadius: 8}.
-	WithBg(core.ColorSurface).
-	WithBorder(1, core.ColorBorder).
-	WithHover(core.Style{}.WithBg(core.ColorSurfaceHover))
+row := core.Style{
+	Gap:          12,
+	Padding:      core.Symmetric(12, 16),
+	CornerRadius: 8,
+	Background:   core.ColorSurface,
+	BorderWidth:  1,
+	BorderColor:  core.ColorBorder,
+	Hover:        &core.Style{Background: core.ColorSurfaceHover},
+}
 
 core.HStack(row,
-	core.Text{Content: "Hello", Style: core.Style{FontSize: 15}.WithColor(core.ColorText)},
+	core.Text{Content: "Hello", Style: core.Style{FontSize: 15, Color: core.ColorText}},
 )
 ```
 
-- `core.Color*`(`ColorBackground`, `ColorSurface`, `ColorText`, `ColorTextMuted`, `ColorBorder`, `ColorAccent`, `ColorDanger` 등)와 `ui.Color*`(`ColorInset`, `ColorRaised`, `ColorLine`, `ColorFaint`, `ColorCode` 등)는 커밋 시 스코프의 팔레트에서 해석되어 `StyleFunc` 없이 라이트, 다크, 사용자 테마를 따릅니다.
-- `core.ThemeColor("card")`는 모든 `Palette.Colors` 토큰(shadcn/ui 이름 포함)을 조회하고, `.Faded(0.15)`는 색상의 알파를 조절합니다.
+- `core.Color*`(`ColorBackground`, `ColorSurface`, `ColorText`, `ColorTextMuted`, `ColorBorder`, `ColorAccent`, `ColorDanger` 등)와 `ui.Color*`(`ColorInset`, `ColorRaised`, `ColorLine`, `ColorFaint`, `ColorCode` 등)는 `Style` 필드에 직접 넣는 `core.Color` 값으로, 커밋 시 스코프의 팔레트에서 해석되어 `StyleFunc` 없이 라이트, 다크, 사용자 테마를 따릅니다.
+- `core.ThemeColor("card")`는 모든 `Palette.Colors` 토큰(shadcn/ui 이름 포함)에 대한 `core.Color`를 반환하고, `.Faded(0.15)`는 색상의 알파를 조절합니다.
 - 동적 혼합이나 시그널 기반 색상이 필요하면 `StyleFunc` 안에서 `ui.ColorsOf(cx)`(및 `ui.TintsOf(cx)`)를 읽습니다.
 
 ## 커서

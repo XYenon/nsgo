@@ -29,9 +29,9 @@ func (b ToggleButton) Render(cx *core.Scope) core.Node {
 	label, labelFunc := textBinding(b.Label, b.LabelFunc, b.Text, b.TextFunc)
 	inkStyle := func() core.Style {
 		if is(b.On) {
-			return core.Style{}.WithColor(core.ColorAccentText)
+			return core.Style{Color: core.ColorAccentText}
 		}
-		return core.Style{}.WithColor(core.ColorText)
+		return core.Style{Color: core.ColorText}
 	}
 	var children []core.Node
 	if b.Icon != nil {
@@ -39,7 +39,7 @@ func (b ToggleButton) Render(cx *core.Scope) core.Node {
 	}
 	hasText := b.Text != "" || b.TextFunc != nil
 	if hasText || b.Icon == nil {
-		t := textNode(b.Text, b.TextFunc, 13, Regular, nil)
+		t := textNode(b.Text, b.TextFunc, 13, Regular, 0)
 		t.MaxLines = 1
 		t.StyleFunc = inkStyle
 		children = append(children, t)

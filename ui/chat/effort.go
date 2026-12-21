@@ -262,7 +262,7 @@ func (p EffortPicker) panel(cx *core.Scope, motion *chatEffortMotion, selected f
 	label := core.Text{
 		Content:  p.Label,
 		MaxLines: 1,
-		Style:    core.Style{FontSize: 12.5, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}.WithColor(core.ColorText),
+		Style:    core.Style{FontSize: 12.5, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText},
 	}
 	value := core.Text{
 		ContentFunc: func() string { return p.Levels[selected()].Label },
@@ -270,7 +270,7 @@ func (p EffortPicker) panel(cx *core.Scope, motion *chatEffortMotion, selected f
 		StyleFunc: func() core.Style {
 			s := float32(chatEffortStrength(selected(), n, p.Off))
 			if p.Off && selected() == 0 {
-				return core.Style{}.WithColor(core.ColorTextMuted)
+				return core.Style{Color: core.ColorTextMuted}
 			}
 			return core.Style{Color: chatEffortInk(cx, s)}
 		},

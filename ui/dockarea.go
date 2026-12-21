@@ -18,8 +18,8 @@ type DockArea dock.Area
 func (d DockArea) Render(cx *core.Scope) core.Node {
 	colors := ColorsOf(cx)
 	out := dock.Area(d)
-	out.Style = core.Style{}.WithBg(core.ColorBackground).Merge(d.Style)
-	out.GroupStyle = core.Style{}.WithBg(core.ColorSurface).Merge(d.GroupStyle)
+	out.Style = core.Style{Background: core.ColorBackground}.Merge(d.Style)
+	out.GroupStyle = core.Style{Background: core.ColorSurface}.Merge(d.GroupStyle)
 	out.TabBarStyle = core.Style{AlignItems: core.AlignStretch, MinHeight: core.Pt(ButtonHeight + 4), Borders: core.Edges{Bottom: 1}}.Merge(d.TabBarStyle)
 	out.TabBarStyleFunc = over(func() core.Style {
 		return core.Style{Background: colors.Inset(), BorderColors: core.EdgeColors{Bottom: colors.Line()}}
@@ -32,7 +32,7 @@ func (d DockArea) Render(cx *core.Scope) core.Node {
 			Hover:    &core.Style{Color: c.Text, Background: c.Hover},
 			Selected: &core.Style{Color: c.Text, Background: c.Surface, BorderColors: core.EdgeColors{Top: c.Accent, Right: c.Line}}}
 	}, d.TabStyle, d.TabStyleFunc)
-	out.ContentStyle = core.Style{}.WithBg(core.ColorSurface).Merge(d.ContentStyle)
+	out.ContentStyle = core.Style{Background: core.ColorSurface}.Merge(d.ContentStyle)
 	out.DropIndicatorStyle = core.Style{BorderWidth: 2, CornerRadius: RadiusControl}.Merge(d.DropIndicatorStyle)
 	out.DropIndicatorStyleFunc = over(func() core.Style {
 		return core.Style{Background: colors.Now().Selection, BorderColor: colors.Info()}
@@ -40,7 +40,7 @@ func (d DockArea) Render(cx *core.Scope) core.Node {
 	out.HandleStyleFunc = over(HandleLine(cx), d.HandleStyle, d.HandleStyleFunc)
 	out.HandleThumbStyle = HandleThumb(cx).Merge(d.HandleThumbStyle)
 	out.HandleThumbStyleFunc = over(HandleThumbColor(cx), d.HandleThumbStyle, d.HandleThumbStyleFunc)
-	out.DockStyle = core.Style{}.WithBg(core.ColorSurface).Merge(d.DockStyle)
+	out.DockStyle = core.Style{Background: core.ColorSurface}.Merge(d.DockStyle)
 	out.DrawerStyleFunc = over(func() core.Style { return sheetPanel(cx, core.PlaceLeft) }, d.DrawerStyle, d.DrawerStyleFunc)
 	out.SheetStyle = core.Style{Height: core.Pct(60)}.Merge(d.SheetStyle)
 	out.SheetStyleFunc = over(func() core.Style { return sheetPanel(cx, core.PlaceBottom) }, d.SheetStyle, d.SheetStyleFunc)

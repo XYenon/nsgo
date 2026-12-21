@@ -49,5 +49,5 @@ type ToolbarSeparator struct {
 // Render implements core.Node.
 func (t ToolbarSeparator) Render(*core.Scope) core.Node {
 	return base.ToolbarSeparator{TestID: t.TestID,
-		Style: core.Style{Width: core.Pt(1), Height: core.Pt(16), Margin: core.Symmetric(0, 4)}.WithBg(ColorLine)}
+		Style: core.Style{Width: core.Pt(1), Height: core.Pt(16), Margin: core.Symmetric(0, 4), Background: ColorLine}}
 }

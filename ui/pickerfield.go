@@ -26,7 +26,7 @@ func pickerField(cx *core.Scope, own core.Style, leading, text core.Node, mark f
 		children = append(children, leading)
 	}
 	markIcon := glyph(mark, iconSize-2)
-	markIcon.Style = markIcon.Style.WithColor(core.ColorTextMuted)
+	markIcon.Style.Color = core.ColorTextMuted
 	children = append(children, text, markIcon)
 	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 6, Height: core.Pt(fieldHeight(cx)),
 		Padding: core.Edges{Left: 10, Right: 8}, CornerRadius: RadiusControl, BorderCurve: core.BorderCurveContinuous, BorderWidth: 1,
@@ -83,12 +83,12 @@ func listRowStyle(cx *core.Scope, p base.Presentation) (core.Style, func() core.
 
 // listGroupStyle is a dropdown's section header.
 func listGroupStyle(_ *core.Scope) (core.Style, func() core.Style) {
-	return TypeCaption.Merge(core.Style{Padding: core.Edges{Top: 6, Right: 8, Bottom: 3, Left: 8}}).WithColor(core.ColorTextMuted), nil
+	return TypeCaption.Merge(core.Style{Padding: core.Edges{Top: 6, Right: 8, Bottom: 3, Left: 8}, Color: core.ColorTextMuted}), nil
 }
 
 // clearMark is what clears a field.
 func clearMark(_ *core.Scope) core.Node {
-	return core.Icon{SVGFunc: lucide.X, Style: core.Style{Width: core.Pt(iconSize - 2), Height: core.Pt(iconSize - 2)}.WithColor(core.ColorTextMuted)}
+	return core.Icon{SVGFunc: lucide.X, Style: core.Style{Width: core.Pt(iconSize - 2), Height: core.Pt(iconSize - 2), Color: core.ColorTextMuted}}
 }
 
 // clearStyle places a field's clear button over its end, before its mark.
@@ -103,5 +103,5 @@ func searchField(in core.Input) core.Node {
 
 // emptyList is what a list shows while nothing matches.
 func emptyList(_ *core.Scope, text string) core.Text {
-	return core.Text{Content: text, Style: TypeBody.Merge(core.Style{Padding: core.All(12), TextAlign: core.TextAlignCenter}).WithColor(core.ColorTextMuted)}
+	return core.Text{Content: text, Style: TypeBody.Merge(core.Style{Padding: core.All(12), TextAlign: core.TextAlignCenter, Color: core.ColorTextMuted})}
 }

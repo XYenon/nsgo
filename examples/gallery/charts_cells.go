@@ -469,7 +469,7 @@ func seasonalityCard(cx *core.Scope) core.Node {
 				}},
 				plot.Axis{Placement: plot.AxisRight, Format: func(v float64, _ int) string { return pct(yearReturn(rows(), calYears[int(v)]), 1) },
 					LabelStyleFunc: func() core.Style {
-						return tick().Merge(core.Style{Width: core.Pt(totals()), Padding: core.Edges{Left: 8}, TextAlign: core.TextAlignEnd}).WithColor(core.ColorTextMuted)
+						return tick().Merge(core.Style{Width: core.Pt(totals()), Padding: core.Edges{Left: 8}, TextAlign: core.TextAlignEnd, Color: core.ColorTextMuted})
 					}},
 			},
 		},

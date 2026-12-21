@@ -31,11 +31,11 @@ func (s Submenu) Render(cx *core.Scope) core.Node {
 		text = ""
 	}
 	trigger := append(menuLeading(cx, s.Icon, nil),
-		core.Text{Content: text, ContentFunc: s.TextFunc, MaxLines: 1, Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)}).WithColor(core.ColorText)},
-		core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(chevron), Height: core.Pt(chevron)}.WithColor(core.ColorTextMuted)})
+		core.Text{Content: text, ContentFunc: s.TextFunc, MaxLines: 1, Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Color: core.ColorText})},
+		core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(chevron), Height: core.Pt(chevron), Color: core.ColorTextMuted}})
 	return base.Submenu{Disabled: s.Disabled, Style: style, StyleFunc: look, Trigger: core.Group(trigger),
 		Back: core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8},
-			Children: []core.Node{core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(chevron), Height: core.Pt(chevron)}.WithColor(core.ColorTextMuted)},
-				core.Text{Content: s.Back, MaxLines: 1, Style: TypeLabel.WithColor(core.ColorTextMuted)}}},
+			Children: []core.Node{core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(chevron), Height: core.Pt(chevron), Color: core.ColorTextMuted}},
+				core.Text{Content: s.Back, MaxLines: 1, Style: TypeLabel.Merge(core.Style{Color: core.ColorTextMuted})}}},
 		BackStyle: style, Children: s.Children, Key: s.Key, Label: text, LabelFunc: s.TextFunc, TestID: s.TestID}
 }

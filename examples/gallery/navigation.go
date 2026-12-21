@@ -34,11 +34,11 @@ func insetsRow(cx *core.Scope) core.Node {
 // safe area is.
 func navPage(cx *core.Scope, intro string, children ...core.Node) core.Node {
 	tr := locales.For(cx)
-	return core.Scroll{Style: core.Style{FlexGrow: 1}.WithBg(core.ColorBackground), Children: []core.Node{
+	return core.Scroll{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground}, Children: []core.Node{
 		core.VStack(
 			core.Style{Padding: core.Edges{Top: 16, Right: 16, Bottom: 40, Left: 16}, Gap: 16},
 			Appear{Children: []core.Node{
-				core.Text{Content: intro, Style: core.Style{FontSize: 13, LineHeight: 21, Padding: core.Symmetric(0, 4)}.WithColor(core.ColorTextMuted)},
+				core.Text{Content: intro, Style: core.Style{FontSize: 13, LineHeight: 21, Padding: core.Symmetric(0, 4), Color: core.ColorTextMuted}},
 			}},
 			Appear{Index: 1, Children: []core.Node{Section{Title: tr.NavSafeArea(), Note: tr.NavInsets(), Children: []core.Node{insetsRow(cx)}}}},
 			Appear{Index: 2, Children: []core.Node{core.VStack(core.Style{Gap: 16}, children...)}},
@@ -52,11 +52,11 @@ func largeTitlePage(cx *core.Scope) base.NavPage {
 	for i := 1; i <= 20; i++ {
 		row := core.HStack(
 			core.Style{Height: core.Pt(48), Padding: core.Symmetric(0, 10)},
-			core.Text{Content: tr.NavRow(i), Style: core.Style{FlexGrow: 1, FontSize: 13}.WithColor(core.ColorText)},
-			core.Text{ContentFunc: core.Format("%d pt", i*48), Style: core.Style{FontSize: 13}.WithColor(ui.ColorFaint)},
+			core.Text{Content: tr.NavRow(i), Style: core.Style{FlexGrow: 1, FontSize: 13, Color: core.ColorText}},
+			core.Text{ContentFunc: core.Format("%d pt", i*48), Style: core.Style{FontSize: 13, Color: ui.ColorFaint}},
 		)
 		if i > 1 {
-			row.Style = row.Style.WithBorderTop(1, ui.ColorLine)
+			row.Style.Borders.Top, row.Style.BorderColors.Top = 1, ui.ColorLine
 		}
 		rows = append(rows, row)
 	}
@@ -76,22 +76,22 @@ func transparentPage(cx *core.Scope) base.NavPage {
 		Children: []core.Node{
 			core.View{
 				Style:     core.Style{FlexGrow: 1, Overflow: core.Hidden, Padding: core.Edges{Top: 16, Right: 16, Bottom: 56, Left: 16}, JustifyContent: core.JustifyEnd, Gap: 16},
-				StyleFunc: func() core.Style { return core.Style{}.WithBg(bg()) },
+				StyleFunc: func() core.Style { return core.Style{Background: bg()} },
 				Children: []core.Node{
 					core.View{
 						Style:     core.Style{Width: core.Pt(320), Height: core.Pt(320), CornerRadius: 160, Position: core.Absolute, Top: core.Pt(-90), Right: core.Pt(-70)},
-						StyleFunc: func() core.Style { return core.Style{}.WithBg(tints.Accent()) },
+						StyleFunc: func() core.Style { return core.Style{Background: tints.Accent()} },
 					},
 					core.View{
 						Style:     core.Style{Width: core.Pt(260), Height: core.Pt(260), CornerRadius: 130, Position: core.Absolute, Top: core.Pt(150), Left: core.Pt(-110)},
-						StyleFunc: func() core.Style { return core.Style{}.WithBg(tints.Info()) },
+						StyleFunc: func() core.Style { return core.Style{Background: tints.Info()} },
 					},
 					Appear{Children: []core.Node{
 						core.VStack(
 							core.Style{Gap: 12},
 							core.HStack(core.Style{AlignItems: core.AlignStretch}, ui.Badge{Text: "HeaderTransparent", Variant: ui.BadgeAccent}),
-							core.Text{Content: tr.NavContentUnderTheHeader(), Style: core.Style{FontSize: 30, FontWeight: core.FontWeightBold, LetterSpacing: -0.5}.WithColor(core.ColorText)},
-							core.Text{Content: tr.NavTheCirclesStartAtThe(), Style: core.Style{FontSize: 13, LineHeight: 21}.WithColor(core.ColorTextMuted)},
+							core.Text{Content: tr.NavContentUnderTheHeader(), Style: core.Style{FontSize: 30, FontWeight: core.FontWeightBold, LetterSpacing: -0.5, Color: core.ColorText}},
+							core.Text{Content: tr.NavTheCirclesStartAtThe(), Style: core.Style{FontSize: 13, LineHeight: 21, Color: core.ColorTextMuted}},
 						),
 					}},
 					Appear{Index: 1, Children: []core.Node{Inset{Children: []core.Node{insetsRow(cx)}}}},
@@ -107,13 +107,13 @@ func customHeaderPage(cx *core.Scope) base.NavPage {
 	// Each call makes the elements anew: the system header (phones) and
 	// the app's (desktops, the web) each mount their own.
 	left := func() core.Node {
-		return core.Text{Content: tr.NavClose(), OnPress: func(core.PressEvent) { shell.nav.Pop(1) }, Role: core.RoleButton, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightMedium}.WithColor(core.ColorAccentText)}
+		return core.Text{Content: tr.NavClose(), OnPress: func(core.PressEvent) { shell.nav.Pop(1) }, Role: core.RoleButton, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightMedium, Color: core.ColorAccentText}}
 	}
 	center := func() core.Node {
 		return core.HStack(
 			core.Style{Gap: 7},
-			core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5}.WithBg(core.ColorAccentText)},
-			core.Text{Content: tr.NavCustomTitle(), Style: core.Style{FontSize: 15, FontWeight: core.FontWeightBold}.WithColor(core.ColorAccentText)},
+			core.View{Style: core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5, Background: core.ColorAccentText}},
+			core.Text{Content: tr.NavCustomTitle(), Style: core.Style{FontSize: 15, FontWeight: core.FontWeightBold, Color: core.ColorAccentText}},
 		)
 	}
 	right := func() core.Node {
@@ -123,8 +123,8 @@ func customHeaderPage(cx *core.Scope) base.NavPage {
 			Label:   tr.NavStar(),
 			Style:   core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 5},
 			Children: []core.Node{
-				core.Icon{SVGFunc: lucide.Star, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}.WithColor(core.ColorAccentText)},
-				core.Text{ContentFunc: func() string { return itoa(likes.Get()) }, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold}.WithColor(core.ColorAccentText)},
+				core.Icon{SVGFunc: lucide.Star, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), Color: core.ColorAccentText}},
+				core.Text{ContentFunc: func() string { return itoa(likes.Get()) }, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold, Color: core.ColorAccentText}},
 			},
 		}
 		v.HitSlop = core.All(10)
@@ -219,7 +219,7 @@ func headerlessPage(cx *core.Scope) base.NavPage {
 	}
 	return base.NavPage{HeaderHidden: true, Children: []core.Node{
 		core.View{
-			Style:     core.Style{FlexGrow: 1, PaddingEnv: core.EnvAll(core.EnvSafeArea)}.WithBg(core.ColorBackground),
+			Style:     core.Style{FlexGrow: 1, PaddingEnv: core.EnvAll(core.EnvSafeArea), Background: core.ColorBackground},
 			StyleFunc: page,
 			Children: []core.Node{
 				core.VStack(
@@ -228,8 +228,8 @@ func headerlessPage(cx *core.Scope) base.NavPage {
 						core.VStack(
 							core.Style{Gap: 8, Padding: core.Edges{Top: 12, Right: 4, Left: 4}},
 							core.HStack(core.Style{AlignItems: core.AlignStretch}, ui.Badge{Text: "HeaderHidden", Variant: ui.BadgeAccent}),
-							core.Text{Content: tr.NavNoHeader(), Style: core.Style{FontSize: 30, FontWeight: core.FontWeightBold, LetterSpacing: -0.5}.WithColor(core.ColorText)},
-							core.Text{Content: tr.NavTheScreenOwnsTheWhole(), Style: core.Style{FontSize: 13, LineHeight: 21}.WithColor(core.ColorTextMuted)},
+							core.Text{Content: tr.NavNoHeader(), Style: core.Style{FontSize: 30, FontWeight: core.FontWeightBold, LetterSpacing: -0.5, Color: core.ColorText}},
+							core.Text{Content: tr.NavTheScreenOwnsTheWhole(), Style: core.Style{FontSize: 13, LineHeight: 21, Color: core.ColorTextMuted}},
 						),
 					}},
 					Appear{Index: 1, Children: []core.Node{Section{Title: tr.NavSafeArea(), Note: "PaddingEnv: EnvSafeArea", Children: []core.Node{insetsRow(cx)}}}},
@@ -248,18 +248,18 @@ func deepPage(depth int) func(cx *core.Scope) base.NavPage {
 		var levels []core.Node
 		for level := 1; level <= depth; level++ {
 			on := level == depth
-			var fg core.ColorSource = core.ColorTextMuted
+			var fg core.Color = core.ColorTextMuted
 			v := core.View{Style: core.Style{Width: core.Pt(32), Height: core.Pt(32), CornerRadius: 8, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}}
 			if on {
 				fg = core.ColorAccentText
-				v.Style = v.Style.WithBg(ui.ColorAccentFill)
+				v.Style.Background = ui.ColorAccentFill
 				v.StyleFunc = func() core.Style { return fin.Accent().Style() }
 			} else {
-				v.Style = v.Style.WithBorder(1, core.ColorBorder).WithBg(ui.ColorRaised)
+				v.Style.BorderWidth, v.Style.BorderColor, v.Style.Background = 1, core.ColorBorder, ui.ColorRaised
 				v.StyleFunc = func() core.Style { return fin.Raised().Style() }
 			}
 			v.Children = []core.Node{
-				core.Text{Content: itoa(level), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold}.WithColor(fg)},
+				core.Text{Content: itoa(level), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, Color: fg}},
 			}
 			levels = append(levels, v)
 		}
@@ -286,14 +286,14 @@ type modalKind struct {
 func modalBody(cx *core.Scope, title, noteText func() string, body func() string, onClose func()) core.Node {
 	tr := locales.For(cx)
 	return core.VStack(
-		core.Style{FlexGrow: 1, PaddingEnv: core.EnvAll(core.EnvSafeArea)}.WithBg(core.ColorBackground),
+		core.Style{FlexGrow: 1, PaddingEnv: core.EnvAll(core.EnvSafeArea), Background: core.ColorBackground},
 		core.VStack(
 			core.Style{FlexGrow: 1, Padding: core.All(16), Gap: 16},
 			core.VStack(
 				core.Style{Gap: 8, Padding: core.Edges{Top: 8, Right: 4, Left: 4}},
 				core.HStack(core.Style{AlignItems: core.AlignStretch}, ui.Badge{TextFunc: noteText, Variant: ui.BadgeAccent}),
-				core.Text{ContentFunc: title, Style: core.Style{FontSize: 28, FontWeight: core.FontWeightBold, LetterSpacing: -0.5}.WithColor(core.ColorText)},
-				core.Text{ContentFunc: body, Style: core.Style{FontSize: 13, LineHeight: 21}.WithColor(core.ColorTextMuted)},
+				core.Text{ContentFunc: title, Style: core.Style{FontSize: 28, FontWeight: core.FontWeightBold, LetterSpacing: -0.5, Color: core.ColorText}},
+				core.Text{ContentFunc: body, Style: core.Style{FontSize: 13, LineHeight: 21, Color: core.ColorTextMuted}},
 			),
 			Section{Title: tr.NavSafeArea(), Note: tr.NavTheModalS(), Children: []core.Node{insetsRow(cx)}},
 			core.Spacer(),
@@ -379,12 +379,12 @@ func navigationDemo(cx *core.Scope) core.Node {
 		for _, m := range modals {
 			tiles = append(tiles, ui.Press{OnPress: func() { open.Set(m.key) }, Label: m.title, Style: core.Style{Width: core.Pct(48.5)}, Children: []core.Node{
 				core.VStack(
-					core.Style{MinHeight: core.Pt(100), Padding: core.All(12), Gap: 12, CornerRadius: ui.RadiusInset, BorderCurve: core.BorderCurveContinuous}.WithBg(ui.ColorInset).WithBorder(1, ui.ColorLine),
+					core.Style{MinHeight: core.Pt(100), Padding: core.All(12), Gap: 12, CornerRadius: ui.RadiusInset, BorderCurve: core.BorderCurveContinuous, Background: ui.ColorInset, BorderWidth: 1, BorderColor: ui.ColorLine},
 					IconTile{Icon: m.icon, Size: 32},
 					core.VStack(
 						core.Style{Gap: 2},
-						core.Text{Content: m.title, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium}.WithColor(core.ColorText)},
-						core.Text{Content: m.note, Style: core.Style{FontSize: 13}.WithColor(ui.ColorFaint)},
+						core.Text{Content: m.title, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: core.ColorText}},
+						core.Text{Content: m.note, Style: core.Style{FontSize: 13, Color: ui.ColorFaint}},
 					),
 				),
 			}})
@@ -471,11 +471,11 @@ func navigationDemo(cx *core.Scope) core.Node {
 		}, Label: tr.NavADialog(), PopupStyle: core.Style{FlexGrow: 1, AlignSelf: core.AlignStretch},
 			Children: []core.Node{
 				core.VStack(
-					core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(16)}.WithBg(ui.Black(0.62)),
+					core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(16), Background: ui.Black(0.62)},
 					core.VStack(
 						core.Style{AlignSelf: core.AlignStretch, MaxWidth: core.Pt(480), Animated: &core.AnimatedStyle{Opacity: pop, Scale: ui.Lerp(pop, 0.9, 1)}},
 						Card{Title: tr.NavADialog(), Description: "Animation: ModalFade", Children: []core.Node{
-							core.Text{Content: tr.NavADialogOwnsNoLook(), Style: core.Style{FontSize: 13, LineHeight: 21}.WithColor(core.ColorTextMuted)},
+							core.Text{Content: tr.NavADialogOwnsNoLook(), Style: core.Style{FontSize: 13, LineHeight: 21, Color: core.ColorTextMuted}},
 							core.HStack(
 								core.Style{AlignItems: core.AlignStretch, Gap: 8},
 								ui.Button{Text: tr.NavCancel(), Variant: ui.ButtonSecondary, Flex: 1, OnPress: closeModal},

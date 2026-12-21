@@ -232,10 +232,11 @@ func (l Length) Resolve(base Points) Points {
 	return Auto
 }
 
-// Color is an sRGB color packed as 0xRRGGBBAA, the wire form of mount
-// items. Its zero value is unset: no background, or text color inherited
-// from the parent.
-type Color uint32
+// Color is an sRGB color packed as 0xRRGGBBAA in its low 32 bits, or a
+// semantic/deferred color expression packed in its high 32 bits (resolved
+// by core before reaching platform backends). Its zero value is unset: no
+// background, or text color inherited from the parent.
+type Color uint64
 
 // RGB returns an opaque color from 0xRRGGBB.
 func RGB(hex uint32) Color { return Color(hex<<8 | 0xff) }
@@ -248,8 +249,11 @@ func RGBA(hex uint32, alpha float32) Color {
 
 // Faded returns c with its alpha multiplied by f, from 0 to 1.
 func (c Color) Faded(f float32) Color {
+	if d := DeferredColorOf(c); d.IsSet() {
+		return d.Faded(f).Color()
+	}
 	a := uint32(float32(c&0xff)*min(max(f, 0), 1) + 0.5)
-	return c&^0xff | Color(a)
+	return Color(uint32(c)&^0xff | a)
 }
 
 // Over returns c drawn over an opaque under.

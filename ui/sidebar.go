@@ -244,7 +244,7 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 				if dynamic || first.IconTint != nil {
 					icon.StyleFunc = func() core.Style { return core.Style{Color: tint()} }
 				} else {
-					icon.Style = icon.Style.WithColor(core.ColorAccent)
+					icon.Style.Color = core.ColorAccent
 				}
 				label := textNode(labelText, labelFunc, 13, Regular, core.ColorText)
 				label.MaxLines, label.Style.FlexGrow, label.Style.FlexShrink, label.Style.MinWidth = 1, 1, core.Shrink(1), core.Pt(0)
@@ -350,7 +350,7 @@ func (s Sidebar) Render(cx *core.Scope) core.Node {
 				Content:  sec.Title,
 				MaxLines: 1,
 				Role:     core.RoleHeader,
-				Style:    core.Style{FontSize: 11, FontWeight: Bold, Padding: core.Symmetric(3, 8), FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithColor(core.ColorTextMuted),
+				Style:    core.Style{FontSize: 11, FontWeight: Bold, Padding: core.Symmetric(3, 8), FlexGrow: 1, FlexShrink: core.Shrink(1), Color: core.ColorTextMuted},
 			}
 			heading = core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 				Children: []core.Node{title, sidebarTrailing(cx, trailing, nil)}}

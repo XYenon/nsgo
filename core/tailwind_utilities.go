@@ -2341,8 +2341,11 @@ func withAlpha(c Color, a float32) Color {
 	if a >= 1 {
 		return c
 	}
+	if d := effectiveDeferred(c, DeferredColor{}); d.IsSet() {
+		return d.WithAlpha(a).Color()
+	}
 	alpha := float32(c&0xff) * a
-	out := c&^0xff | Color(alpha+0.5)
+	out := Color(uint32(c)&^0xff) | Color(uint32(alpha+0.5))
 	if out == 0 {
 		return clearColor
 	}

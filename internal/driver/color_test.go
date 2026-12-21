@@ -2,6 +2,7 @@ package driver
 
 import (
 	"hash/maphash"
+	"math"
 	"strconv"
 	"testing"
 )
@@ -11,27 +12,48 @@ func TestFadesReuseBaseExpression(t *testing.T) {
 	if got, want := CurrentColor.Faded(0.7).Resolve(ink), ink.Faded(0.7); got != want {
 		t.Fatalf("deferred fade = %#x, literal fade = %#x", got, want)
 	}
-	for _, base := range []DeferredColor{ColorAccent, CurrentColor, ThemeColor("custom")} {
+	if got, want := ColorAccent.Faded(0.7), DeferredColorOf(ColorAccent.Faded(0.7)).Color(); got != want {
+		t.Fatalf("packed color round-trip = %#x, want %#x", got, want)
+	}
+	zero := ColorAccent.Faded(0)
+	if zero == 0 || !DeferredColorOf(zero).IsSet() {
+		t.Fatalf("ColorAccent.Faded(0) = %#x, want non-zero deferred color", zero)
+	}
+	if neg := ColorAccent.Faded(-1); neg != zero {
+		t.Fatalf("ColorAccent.Faded(-1) = %#x, want %#x", neg, zero)
+	}
+	if nan := ColorAccent.Faded(float32(math.NaN())); nan != zero {
+		t.Fatalf("ColorAccent.Faded(NaN) = %#x, want %#x", nan, zero)
+	}
+	bases := []DeferredColor{DeferredColorOf(ColorAccent), CurrentColor, DeferredColorOf(ThemeColor("custom"))}
+	before := deferredLen.Load()
+	for _, base := range bases {
 		for i := range 10000 {
 			faded := base.Faded(float32(i) / 9999).Faded(0.5)
-			if faded.expr != base.expr {
+			if faded.id != base.id {
 				t.Fatalf("fade step %d replaced the base expression", i)
 			}
+			if packed := DeferredColorOf(base.Color().Faded(float32(i) / 9999).Faded(0.5)); packed != faded {
+				t.Fatalf("fade step %d packed Color = %+v, want %+v", i, packed, faded)
+			}
 		}
+	}
+	if after := deferredLen.Load(); after != before {
+		t.Fatalf("deferred table grew during fades: %d -> %d", before, after)
 	}
 }
 
 func TestDeferredColorsBeyond16BitIDs(t *testing.T) {
-	colors := make([]DeferredColor, 1<<16)
+	colors := make([]Color, 1<<16)
 	for i := range colors {
 		colors[i] = ThemeColor("role-" + strconv.Itoa(i))
-		if !colors[i].IsSet() {
+		if !DeferredColorOf(colors[i]).IsSet() {
 			t.Fatalf("role %d was dropped", i)
 		}
 	}
 	for i, color := range colors {
 		name := "role-" + strconv.Itoa(i)
-		if color.value().name != name || color != ThemeColor(name) {
+		if DeferredColorOf(color).value().name != name || color != ThemeColor(name) {
 			t.Fatalf("role %d lost its identity", i)
 		}
 	}

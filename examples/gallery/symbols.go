@@ -53,7 +53,7 @@ func iconPlayground(cx *core.Scope) core.Node {
 		return core.View{
 			TestID:    "icons",
 			Style:     core.Style{Direction: core.Row, Wrap: core.Wrap, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 16, FontSize: core.Points(size.Get())},
-			StyleFunc: func() core.Style { return core.Style{}.WithColor(ink()) },
+			StyleFunc: func() core.Style { return core.Style{Color: ink()} },
 			Children:  icons,
 		}
 	}, Knobs: []core.Node{
@@ -86,7 +86,7 @@ func symbolPlayground(cx *core.Scope) core.Node {
 	}
 	return Playground{Title: "Symbol", Note: tr.IconSymbolNote(), Stage: func() core.Node {
 		return core.Icon{TestID: "symbol", Ref: &ref, LabelFunc: func() string { return names[name.Get()] },
-			Style:   core.Style{FontSize: core.Points(size.Get())}.WithColor(core.ColorText),
+			Style:   core.Style{FontSize: core.Points(size.Get()), Color: core.ColorText},
 			SVGFunc: func() *core.SVG { return symbolNames[name.Get()].svg() },
 			SymbolFunc: func() *core.Symbol {
 				var ink []core.Color
@@ -127,7 +127,7 @@ func symbolPairsCard(cx *core.Scope) core.Node {
 		symbol.TestID = "symbol-" + note
 		symbol.Style = core.Style{FontSize: 28}
 		svg := core.Icon{SVGFunc: symbol.SVGFunc, Style: symbol.Style}
-		pair := core.HStack(core.Style{Gap: 14}.Merge(core.Style{}.WithColor(core.ColorText)), symbol, svg)
+		pair := core.HStack(core.Style{Gap: 14}.Merge(core.Style{Color: core.ColorText}), symbol, svg)
 		return imageTile(cx, note, true, 0, pair)
 	}
 	return Card{Title: tr.IconSymbolPairs(), Description: tr.IconSymbolPairsNote(), Children: []core.Node{
@@ -147,7 +147,7 @@ func symbolPairsCard(cx *core.Scope) core.Node {
 			tile("Pulse", core.Icon{SVGFunc: lucide.Star, Symbol: &core.Symbol{Name: "star.fill", Effect: core.SymbolPulse}}),
 			tile("Rotate", core.Icon{SVGFunc: lucide.RefreshCw, Symbol: &core.Symbol{Name: "arrow.clockwise", Effect: core.SymbolRotate}}),
 		),
-		core.Text{TestID: "symbol-inline", Style: core.Style{FontSize: 17}.WithColor(core.ColorText), Spans: []core.Span{
+		core.Text{TestID: "symbol-inline", Style: core.Style{FontSize: 17, Color: core.ColorText}, Spans: []core.Span{
 			{Content: tr.IconSymbolInText() + " "},
 			{Attachment: core.Icon{SVGFunc: lucide.CircleCheck, Symbol: &core.Symbol{Name: "checkmark.circle.fill", Mode: core.SymbolHierarchical}}},
 		}},

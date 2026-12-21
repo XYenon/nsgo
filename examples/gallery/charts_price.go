@@ -157,10 +157,10 @@ func liveCard(cx *core.Scope) core.Node {
 	dot := func(size core.Points, c func() core.Color, ring bool) core.View {
 		v := core.View{
 			Style:     core.Style{Width: core.Pt(size), Height: core.Pt(size), CornerRadius: size / 2, Position: core.Absolute, Left: core.Pt(-size / 2), Top: core.Pt(-size / 2)},
-			StyleFunc: func() core.Style { return core.Style{}.WithBg(c()) },
+			StyleFunc: func() core.Style { return core.Style{Background: c()} },
 		}
 		if ring {
-			v.Style = v.Style.WithBorder(2, ui.ColorInset)
+			v.Style.BorderWidth, v.Style.BorderColor = 2, ui.ColorInset
 		}
 		return v
 	}
@@ -183,7 +183,7 @@ func liveCard(cx *core.Scope) core.Node {
 			core.Style{FlexGrow: 1, Gap: 6},
 			core.HStack(
 				core.Style{Gap: 8},
-				core.Text{Content: "NSHL", Style: core.Style{FontSize: 13, FontFamily: ui.Mono}.WithColor(core.ColorTextMuted)},
+				core.Text{Content: "NSHL", Style: core.Style{FontSize: 13, FontFamily: ui.Mono, Color: core.ColorTextMuted}},
 				core.HStack(
 					core.Style{Gap: 5},
 					core.VStack(
@@ -199,12 +199,12 @@ func liveCard(cx *core.Scope) core.Node {
 							return upper(tr.ChartsLive())
 						}
 						return upper(tr.ChartsPaused())
-					}, Style: core.Style{FontSize: 10, FontFamily: ui.Mono, LetterSpacing: 0.8}, StyleFunc: func() core.Style { return core.Style{}.WithColor(liveTone()) }},
+					}, Style: core.Style{FontSize: 10, FontFamily: ui.Mono, LetterSpacing: 0.8}, StyleFunc: func() core.Style { return core.Style{Color: liveTone()} }},
 				),
 			),
 			baseline(10,
-				core.Text{ContentFunc: func() string { return fixed(last(), 2) }, Style: core.Style{FontSize: 30, FontWeight: core.FontWeightSemibold, FontVariant: core.FontTabularNums, LetterSpacing: -0.6}.WithColor(core.ColorText)},
-				core.Text{ContentFunc: func() string { return sign(change(), 2) + "  " + pct(change()/liveOpen*100, 2) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{}.WithColor(tone()) }}),
+				core.Text{ContentFunc: func() string { return fixed(last(), 2) }, Style: core.Style{FontSize: 30, FontWeight: core.FontWeightSemibold, FontVariant: core.FontTabularNums, LetterSpacing: -0.6, Color: core.ColorText}},
+				core.Text{ContentFunc: func() string { return sign(change(), 2) + "  " + pct(change()/liveOpen*100, 2) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{Color: tone()} }}),
 		),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			text := tr.ChartsPause()
@@ -435,7 +435,7 @@ func depthCard(cx *core.Scope) core.Node {
 	share := func(v float64) string { return fixed(v/(bids()+asks())*100, 0) + "%" }
 	grow := core.Transition{Duration: ms(500), Easing: core.EaseInOut, Properties: core.TransitionLayout}
 	midLine := core.View{
-		Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), BorderStyle: core.BorderDashed}.WithBorderLeft(1, core.ColorText.Faded(0.2)),
+		Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), BorderStyle: core.BorderDashed, Borders: core.Edges{Left: 1}, BorderColors: core.EdgeColors{Left: core.ColorText.Faded(0.2)}},
 		StyleFunc: func() core.Style {
 			return core.Style{Left: core.Pct(float32((depthMid - lo()) / (hi() - lo()) * 100))}
 		},
@@ -499,7 +499,7 @@ func depthCard(cx *core.Scope) core.Node {
 						return upper(tr.ChartsBids()) + " ≥ " + fixed(shown().price, 2)
 					}
 					return upper(tr.ChartsAsks()) + " ≤ " + fixed(shown().price, 2)
-				}, Style: tipTitle(cx), StyleFunc: func() core.Style { return core.Style{}.WithColor(sideColor()) }},
+				}, Style: tipTitle(cx), StyleFunc: func() core.Style { return core.Style{Color: sideColor()} }},
 				tipValue(cx, func() string { return count(shown().size()) })),
 			OnHoverChange: func(i int) {
 				hover.Set(i)
@@ -515,17 +515,17 @@ func depthCard(cx *core.Scope) core.Node {
 			core.Style{Margin: core.Edges{Top: chartGap() + 4}, Gap: 8},
 			core.HStack(
 				core.Style{AlignItems: core.AlignStretch, JustifyContent: core.JustifySpaceBetween},
-				core.Text{ContentFunc: func() string { return tr.ChartsBids() + " " + share(bids()) }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums}.WithColor(core.ColorSuccess)},
-				core.Text{ContentFunc: func() string { return share(asks()) + " " + tr.ChartsAsks() }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums}.WithColor(ui.ColorDown)},
+				core.Text{ContentFunc: func() string { return tr.ChartsBids() + " " + share(bids()) }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums, Color: core.ColorSuccess}},
+				core.Text{ContentFunc: func() string { return share(asks()) + " " + tr.ChartsAsks() }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums, Color: ui.ColorDown}},
 			),
 			core.HStack(
 				core.Style{AlignItems: core.AlignStretch, Gap: 3, Height: core.Pt(4)},
 				core.View{
-					Style:     core.Style{CornerRadius: 2, Transition: grow}.WithBg(core.ColorSuccess),
+					Style:     core.Style{CornerRadius: 2, Transition: grow, Background: core.ColorSuccess},
 					StyleFunc: func() core.Style { return core.Style{FlexGrow: float32(bids())} },
 				},
 				core.View{
-					Style:     core.Style{CornerRadius: 2, Transition: grow}.WithBg(ui.ColorDown),
+					Style:     core.Style{CornerRadius: 2, Transition: grow, Background: ui.ColorDown},
 					StyleFunc: func() core.Style { return core.Style{FlexGrow: float32(asks())} },
 				},
 			),
@@ -642,7 +642,7 @@ func drawdownCard(cx *core.Scope) core.Node {
 	mark := func(which string, c func() core.Color) core.Node {
 		return core.Show{When: func() bool { return hover.Get() >= 0 && over.Get() != which }, Then: func(*core.Scope) core.Node {
 			line := core.View{
-				Style:     core.Style{Width: core.Pt(1), Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0)}.WithBg(core.ColorText.Faded(0.22)),
+				Style:     core.Style{Width: core.Pt(1), Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), Background: core.ColorText.Faded(0.22)},
 				StyleFunc: func() core.Style { return core.Style{Left: across(max(hover.Get(), 0))} },
 			}
 			line.PointerEvents = core.PointerEventsNone
@@ -651,8 +651,8 @@ func drawdownCard(cx *core.Scope) core.Node {
 				StyleFunc: func() core.Style { return core.Style{Left: across(max(hover.Get(), 0)), Top: core.Pt(height(which))} },
 				Children: []core.Node{
 					core.View{
-						Style:     core.Style{Width: core.Pt(8), Height: core.Pt(8), CornerRadius: 4, Position: core.Absolute, Left: core.Pt(-4), Top: core.Pt(-4)}.WithBorder(2, ui.ColorInset),
-						StyleFunc: func() core.Style { return core.Style{}.WithBg(c()) },
+						Style:     core.Style{Width: core.Pt(8), Height: core.Pt(8), CornerRadius: 4, Position: core.Absolute, Left: core.Pt(-4), Top: core.Pt(-4), BorderWidth: 2, BorderColor: ui.ColorInset},
+						StyleFunc: func() core.Style { return core.Style{Background: c()} },
 					},
 				},
 			}
@@ -669,14 +669,14 @@ func drawdownCard(cx *core.Scope) core.Node {
 	}
 	troughText := pct(equityTrough.drawdown, 1)
 	worstShade := core.VStack(
-		core.Style{Position: core.Absolute, Left: across(equityPeak.day), Top: core.Pt(0), Bottom: core.Pt(0), Width: core.Pct(float32(float64(equityTrough.day-equityPeak.day) / float64(len(equity)-1) * 100))}.WithBg(core.ColorDanger.Faded(0.04)),
-		core.Text{Content: upper(tr.ChartsMax()) + " " + troughText, Style: axisText(cx).Merge(core.Style{Position: core.Absolute, Left: core.Pt(6), Top: core.Pt(6)}).WithColor(core.ColorDanger)},
+		core.Style{Position: core.Absolute, Left: across(equityPeak.day), Top: core.Pt(0), Bottom: core.Pt(0), Width: core.Pct(float32(float64(equityTrough.day-equityPeak.day) / float64(len(equity)-1) * 100)), Background: core.ColorDanger.Faded(0.04)},
+		core.Text{Content: upper(tr.ChartsMax()) + " " + troughText, Style: axisText(cx).Merge(core.Style{Position: core.Absolute, Left: core.Pt(6), Top: core.Pt(6), Color: core.ColorDanger})},
 	)
 	worstShade.PointerEvents = core.PointerEventsNone
 	troughMark := core.VStack(
 		core.Style{Width: core.Pt(0), Height: core.Pt(0), Position: core.Absolute, Left: across(equityTrough.day), Top: core.Pt(core.Points(equityTrough.drawdown / ddFloor * waterHeight))},
-		core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, Position: core.Absolute, Left: core.Pt(-3.5), Top: core.Pt(-3.5)}.WithBorder(1.5, ui.ColorInset).WithBg(core.ColorDanger)},
-		core.Text{Content: troughText, Style: core.Style{Width: core.Pt(64), LineHeight: 13, TextAlign: core.TextAlignCenter}.Merge(axisText(cx).Merge(core.Style{Position: core.Absolute, Left: core.Pt(-32), Top: core.Pt(5)}).WithColor(core.ColorDanger))},
+		core.View{Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5, Position: core.Absolute, Left: core.Pt(-3.5), Top: core.Pt(-3.5), BorderWidth: 1.5, BorderColor: ui.ColorInset, Background: core.ColorDanger}},
+		core.Text{Content: troughText, Style: core.Style{Width: core.Pt(64), LineHeight: 13, TextAlign: core.TextAlignCenter}.Merge(axisText(cx).Merge(core.Style{Position: core.Absolute, Left: core.Pt(-32), Top: core.Pt(5), Color: core.ColorDanger}))},
 	)
 	troughMark.PointerEvents = core.PointerEventsNone
 	return Card{TestID: "card-drawdown", Title: tr.ChartsDrawdown(), Description: tr.ChartsDrawdownNote(), Children: []core.Node{
@@ -695,7 +695,7 @@ func drawdownCard(cx *core.Scope) core.Node {
 				return colors.Muted()
 			}),
 			core.Spacer(),
-			core.Text{ContentFunc: func() string { return upper(tr.ChartsDay(itoa(shown().day + 1))) }, Style: axisText(cx).WithColor(core.ColorTextMuted)},
+			core.Text{ContentFunc: func() string { return upper(tr.ChartsDay(itoa(shown().day + 1))) }, Style: axisText(cx).Merge(core.Style{Color: core.ColorTextMuted})},
 		),
 		core.VStack(
 			core.Style{Margin: core.Edges{Top: chartGap()}, Gap: 6},

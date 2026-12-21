@@ -470,8 +470,8 @@ func targetsCard(cx *core.Scope) core.Node {
 			dotKey(cx, colors.Muted, tr.Charts3MonthsAgo(), true, 7),
 			core.HStack(
 				core.Style{Gap: 6},
-				core.View{Style: core.Style{Width: core.Pt(14), Height: core.Pt(2), CornerRadius: 1}.WithBg(core.ColorText.Faded(0.3))},
-				core.Text{Content: tr.ChartsLowToHigh(), Style: core.Style{FontSize: 12}.WithColor(core.ColorTextMuted)},
+				core.View{Style: core.Style{Width: core.Pt(14), Height: core.Pt(2), CornerRadius: 1, Background: core.ColorText.Faded(0.3)}},
+				core.Text{Content: tr.ChartsLowToHigh(), Style: core.Style{FontSize: 12, Color: core.ColorTextMuted}},
 			)),
 		spaced(chartGap()+4, plot.Plot{
 			TestID: "targets-plot",

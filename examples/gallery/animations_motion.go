@@ -67,11 +67,11 @@ func presetTile(cx *core.Scope, p core.MotionPreset, tone func() core.Color, onP
 		Style: core.Style{FlexBasis: core.Pct(30), FlexGrow: 1, CornerRadius: 14, Active: &core.Style{Transform: core.Transform{Scale: 0.97}}},
 		Children: []core.Node{
 			core.View{
-				Style: core.Style{Height: core.Pt(92), CornerRadius: 14, BorderCurve: core.BorderCurveContinuous, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder),
+				Style: core.Style{Height: core.Pt(92), CornerRadius: 14, BorderCurve: core.BorderCurveContinuous, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder},
 				StyleFunc: func() core.Style {
 					s := fin.Raised().Style()
 					if looping.Get() {
-						s = s.WithBorderColor(tone())
+						s.BorderColor = tone()
 					}
 					return s
 				},
@@ -84,13 +84,13 @@ func presetTile(cx *core.Scope, p core.MotionPreset, tone func() core.Color, onP
 						Children: []core.Node{
 							core.View{
 								Style:     core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5, Opacity: core.Alpha(0.85)},
-								StyleFunc: func() core.Style { return core.Style{}.WithBg(onTone(cx)()) },
+								StyleFunc: func() core.Style { return core.Style{Background: onTone(cx)()} },
 							},
 						},
 					},
-					core.Text{Content: p.Name(), MaxLines: 1, Style: core.Style{FontSize: 12, FontFamily: ui.Mono}.WithColor(core.ColorTextMuted), StyleFunc: func() core.Style {
+					core.Text{Content: p.Name(), MaxLines: 1, Style: core.Style{FontSize: 12, FontFamily: ui.Mono, Color: core.ColorTextMuted}, StyleFunc: func() core.Style {
 						if looping.Get() {
-							return core.Style{}.WithColor(core.ColorText)
+							return core.Style{Color: core.ColorText}
 						}
 						return core.Style{}
 					}},
@@ -171,7 +171,7 @@ func staggerBar(cx *core.Scope, height float32, tone func() core.Color, delay in
 		core.Style{FlexGrow: 1, Height: core.Pct(100), JustifyContent: core.JustifyEnd, AlignItems: core.AlignCenter, Gap: 6},
 		core.View{
 			Style:     core.Style{Width: core.Pt(10), Height: core.Pt(10), CornerRadius: 5, Animated: capm.Style()},
-			StyleFunc: func() core.Style { return core.Style{}.WithBg(tone()) },
+			StyleFunc: func() core.Style { return core.Style{Background: tone()} },
 		},
 		core.View{
 			Style: core.Style{AlignSelf: core.AlignStretch, Height: core.Pct(height * 78), CornerRadius: 10, BorderCurve: core.BorderCurveContinuous, Animated: bar.Style()},
@@ -279,14 +279,14 @@ func keyframesMotions(cx *core.Scope) core.Node {
 		cx.StartAnimation(core.ValueKeyframes(charge, core.KeyframeTiming{Duration: ms(1500), Easing: core.StepsEasing(5, core.JumpEnd)}, core.Stops(0, 1)...), nil)
 	}
 	caption := func(s string) core.Node {
-		return core.Text{Content: s, Style: core.Style{FontSize: 11, FontFamily: ui.Mono}.WithColor(ui.ColorFaint)}
+		return core.Text{Content: s, Style: core.Style{FontSize: 11, FontFamily: ui.Mono, Color: ui.ColorFaint}}
 	}
 
 	var frames []core.Node
 	for k := range phases {
 		frames = append(frames, core.VStack(
-			core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Overflow: core.Hidden}.WithBg(core.ColorWarning),
-			core.View{Style: core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Position: core.Absolute, Left: core.Pt(shadowAt(k)), Top: core.Pt(0)}.WithBg(ui.ColorRaised)},
+			core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Overflow: core.Hidden, Background: core.ColorWarning},
+			core.View{Style: core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Position: core.Absolute, Left: core.Pt(shadowAt(k)), Top: core.Pt(0), Background: ui.ColorRaised}},
 		))
 	}
 	dial := []core.Node{}
@@ -297,14 +297,14 @@ func keyframesMotions(cx *core.Scope) core.Node {
 		}
 		tickView := core.VStack(
 			core.Style{Width: core.Pt(1.5), Height: core.Pt(moon - 7), Position: core.Absolute, Left: core.Pt(moon/2 - 2.25), Top: core.Pt(2), Transform: core.Transform{Rotate: float32(k * 30)}},
-			core.View{Style: core.Style{Height: core.Pt(mark)}.WithBg(ui.ColorFaint)},
+			core.View{Style: core.Style{Height: core.Pt(mark), Background: ui.ColorFaint}},
 		)
 		tickView.PointerEvents = core.PointerEventsNone
 		dial = append(dial, tickView)
 	}
 	handView := core.VStack(
 		core.Style{Width: core.Pt(2.5), Height: core.Pt(moon - 17), Position: core.Absolute, Left: core.Pt(moon/2 - 2.75), Top: core.Pt(7), Animated: &core.AnimatedStyle{Rotate: tick}},
-		core.View{Style: core.Style{Height: core.Pt((moon - 17) / 2), CornerRadius: 1.25}.WithBg(core.ColorAccent)},
+		core.View{Style: core.Style{Height: core.Pt((moon - 17) / 2), CornerRadius: 1.25, Background: core.ColorAccent}},
 	)
 	handView.PointerEvents = core.PointerEventsNone
 	dial = append(dial, handView)
@@ -312,17 +312,17 @@ func keyframesMotions(cx *core.Scope) core.Node {
 	for k := range 5 {
 		seg := core.View{Style: core.Style{FlexGrow: 1}}
 		if k > 0 {
-			seg.Style = seg.Style.WithBorderLeft(2, core.ColorSurface)
+			seg.Style.Borders.Left, seg.Style.BorderColors.Left = 2, core.ColorSurface
 		}
 		segments = append(segments, seg)
 	}
 	bubbleView := core.VStack(
 		core.Style{Position: core.Absolute, Top: core.Pt(-4), Right: core.Pt(-10), Animated: bubble.Style()},
-		core.Text{Content: "+1", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold}.WithColor(core.ColorWarning)},
+		core.Text{Content: "+1", Style: core.Style{FontSize: 13, FontWeight: core.FontWeightBold, Color: core.ColorWarning}},
 	)
 	bubbleView.PointerEvents = core.PointerEventsNone
 	barTrack := core.View{
-		Style:     core.Style{FlexGrow: 1, Height: core.Pt(22), CornerRadius: 7, Overflow: core.Hidden}.WithBg(core.ColorBackground),
+		Style:     core.Style{FlexGrow: 1, Height: core.Pt(22), CornerRadius: 7, Overflow: core.Hidden, Background: core.ColorBackground},
 		StyleFunc: func() core.Style { return fin.Track().Style() },
 		Children: []core.Node{
 			core.Dynamic(func(*core.Scope) core.Node {
@@ -352,7 +352,7 @@ func keyframesMotions(cx *core.Scope) core.Node {
 			core.VStack(
 				core.Style{AlignItems: core.AlignCenter, Gap: 8},
 				core.VStack(
-					core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Overflow: core.Hidden}.WithBg(ui.ColorRaised),
+					core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, Overflow: core.Hidden, Background: ui.ColorRaised},
 					core.HStack(
 						core.Style{AlignItems: core.AlignStretch, Width: core.Pt(moon * phases), Animated: &core.AnimatedStyle{TranslateX: sprite}},
 						frames...,
@@ -363,7 +363,7 @@ func keyframesMotions(cx *core.Scope) core.Node {
 			core.VStack(
 				core.Style{AlignItems: core.AlignCenter, Gap: 8},
 				core.VStack(
-					core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2}.WithBorder(1.5, core.ColorBorder).WithBg(ui.ColorRaised),
+					core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, BorderWidth: 1.5, BorderColor: core.ColorBorder, Background: ui.ColorRaised},
 					dial...,
 				),
 				caption("steps(12)"),
@@ -372,19 +372,19 @@ func keyframesMotions(cx *core.Scope) core.Node {
 				core.Style{AlignItems: core.AlignCenter, Gap: 8},
 				base.Button{OnPress: func(core.PressEvent) { like() }, Label: tr.AnimLike(), Selected: liked.Get, Style: core.Style{CornerRadius: moon / 2}, Children: []core.Node{
 					core.View{
-						Style: core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder),
+						Style: core.Style{Width: core.Pt(moon), Height: core.Pt(moon), CornerRadius: moon / 2, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder},
 						StyleFunc: func() core.Style {
 							if liked.Get() {
-								return core.Style{Background: tints.Warn()}.WithBorderColor(core.ColorWarning)
+								return core.Style{Background: tints.Warn(), BorderColor: core.ColorWarning}
 							}
 							return core.Style{}
 						},
 						Children: []core.Node{
 							core.VStack(
 								core.Style{Animated: heart.Style()},
-								core.Icon{SVGFunc: lucide.Star, Style: core.Style{Width: core.Pt(24), Height: core.Pt(24)}.WithColor(core.ColorTextMuted), StyleFunc: func() core.Style {
+								core.Icon{SVGFunc: lucide.Star, Style: core.Style{Width: core.Pt(24), Height: core.Pt(24), Color: core.ColorTextMuted}, StyleFunc: func() core.Style {
 									if liked.Get() {
-										return core.Style{}.WithColor(core.ColorWarning)
+										return core.Style{Color: core.ColorWarning}
 									}
 									return core.Style{}
 								}},
@@ -393,7 +393,7 @@ func keyframesMotions(cx *core.Scope) core.Node {
 					},
 				}},
 				bubbleView,
-				core.Text{ContentFunc: func() string { return strconv.Itoa(count.Get()) + tr.AnimLikes() }, Style: core.Style{FontSize: 11, FontFamily: ui.Mono}.WithColor(ui.ColorFaint)},
+				core.Text{ContentFunc: func() string { return strconv.Itoa(count.Get()) + tr.AnimLikes() }, Style: core.Style{FontSize: 11, FontFamily: ui.Mono, Color: ui.ColorFaint}},
 			),
 		),
 		core.HStack(
@@ -475,20 +475,20 @@ func aurora(cx *core.Scope) core.Node {
 				return core.Style{Background: glass, BorderColor: ui.Alpha(ink(), 0.12)}
 			},
 			Children: []core.Node{
-				core.Text{Content: "4 × NewMotion", Style: core.Style{FontSize: 11, FontFamily: ui.Mono}, StyleFunc: func() core.Style { return core.Style{}.WithColor(ink()) }},
+				core.Text{Content: "4 × NewMotion", Style: core.Style{FontSize: 11, FontFamily: ui.Mono}, StyleFunc: func() core.Style { return core.Style{Color: ink()} }},
 			},
 		},
-		core.Text{Content: tr.AnimAurora(), Style: core.Style{FontSize: 34, FontWeight: core.FontWeightBold, LetterSpacing: -0.8}, StyleFunc: func() core.Style { return core.Style{}.WithColor(ink()) }},
-		core.Text{Content: tr.AnimEachLightDriftsOnIts(), Style: core.Style{FontSize: 13}, StyleFunc: func() core.Style { return core.Style{}.WithColor(ui.Alpha(ink(), 0.7)) }},
+		core.Text{Content: tr.AnimAurora(), Style: core.Style{FontSize: 34, FontWeight: core.FontWeightBold, LetterSpacing: -0.8}, StyleFunc: func() core.Style { return core.Style{Color: ink()} }},
+		core.Text{Content: tr.AnimEachLightDriftsOnIts(), Style: core.Style{FontSize: 13}, StyleFunc: func() core.Style { return core.Style{Color: ui.Alpha(ink(), 0.7)} }},
 	))
 	return Card{Title: tr.AnimAurora(), Description: tr.AnimBlurredGradientsOnLoopingMotions(), Flush: true, Children: []core.Node{
 		core.View{
 			Style: core.Style{Height: core.Pt(260), Overflow: core.Hidden},
 			StyleFunc: func() core.Style {
 				if cx.Dark() {
-					return core.Style{}.WithBg(core.RGB(0x0a0716))
+					return core.Style{Background: core.RGB(0x0a0716)}
 				}
-				return core.Style{}.WithBg(core.RGB(0xfff8f3))
+				return core.Style{Background: core.RGB(0xfff8f3)}
 			},
 			Children: blobs,
 		},

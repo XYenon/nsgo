@@ -1,8 +1,11 @@
 ### Added
 
-- Add semantic theme colors (`core.ThemeColor`, `core.Color*`, `ui.Color*`, `.Faded`, `core.ColorSource`). (#5162, #5164 by @oneo-me)
-- Add `core.Style` color and state helpers (`WithBg`, `WithColor`, `WithBorder*`, `WithHover` and others). (#5162, #5164 by @oneo-me)
+- Add semantic theme colors (`core.ThemeColor`, `core.Color*`, `ui.Color*`) usable directly in `core.Style`. (#5162, #5164 by @oneo-me)
 - Add `core.HStack`, `core.VStack`, `core.ZStack` (`core.DisplayOverlay`), `core.Spacer`, and reactive `core.Format`. (#5162, #5164 by @oneo-me)
+
+### Changed
+
+- Breaking: Widen `core.Color` to `uint64` so `core.Style` fields accept semantic theme colors directly. (#5162, #5164 by @oneo-me)
 
 ### Removed
 

@@ -32,13 +32,13 @@ func formField(p fieldProps, in base.Input) core.Node {
 		}
 		head := core.HStack(
 			core.Style{AlignItems: core.AlignBaseline, Gap: 8},
-			core.Text{Content: p.label, Style: core.Style{FlexGrow: 1, FontSize: 13, FontWeight: core.FontWeightMedium}.WithColor(core.ColorTextMuted)},
+			core.Text{Content: p.label, Style: core.Style{FlexGrow: 1, FontSize: 13, FontWeight: core.FontWeightMedium, Color: core.ColorTextMuted}},
 		)
 		if p.api != "" {
 			head.Children = append(head.Children, API{Text: p.api})
 		}
 		if p.hint != nil {
-			head.Children = append(head.Children, core.Text{ContentFunc: p.hint, Style: core.Style{FontSize: 13}.WithColor(ui.ColorFaint)})
+			head.Children = append(head.Children, core.Text{ContentFunc: p.hint, Style: core.Style{FontSize: 13, Color: ui.ColorFaint}})
 		}
 		return core.VStack(core.Style{Gap: 6}, head, ui.Input(in))
 	})
@@ -280,7 +280,7 @@ func selectionDemo() core.Node {
 				core.Dynamic(func(*core.Scope) core.Node {
 					ks := keys.Get()
 					if len(ks) == 0 {
-						return core.Text{Content: tr.FormKeysYouPressShowHere(), Style: core.Style{FontSize: 13}.WithColor(ui.ColorFaint)}
+						return core.Text{Content: tr.FormKeysYouPressShowHere(), Style: core.Style{FontSize: 13, Color: ui.ColorFaint}}
 					}
 					var chips []core.Node
 					for _, k := range ks {
@@ -288,9 +288,9 @@ func selectionDemo() core.Node {
 							k = "␣"
 						}
 						chips = append(chips, core.View{
-							Style:     core.Style{MinWidth: core.Pt(28), Height: core.Pt(28), Padding: core.Symmetric(0, 8), CornerRadius: 7, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder),
+							Style:     core.Style{MinWidth: core.Pt(28), Height: core.Pt(28), Padding: core.Symmetric(0, 8), CornerRadius: 7, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder},
 							StyleFunc: func() core.Style { return fin.Raised().Style() },
-							Children:  []core.Node{core.Text{Content: k, Style: core.Style{FontSize: 13}.WithColor(core.ColorText)}},
+							Children:  []core.Node{core.Text{Content: k, Style: core.Style{FontSize: 13, Color: core.ColorText}}},
 						})
 					}
 					return core.Group(chips)

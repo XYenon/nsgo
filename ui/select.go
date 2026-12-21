@@ -92,7 +92,7 @@ func optionRow[T comparable](_ *core.Scope, o Option[T], id string) core.Node {
 		children = append(children, o.Leading)
 	}
 	children = append(children, core.Text{ContentFunc: o.label, MaxLines: 1,
-		Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)}).WithColor(core.ColorText)})
+		Style: TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Color: core.ColorText})})
 	if o.Trailing != nil {
 		children = append(children, o.Trailing)
 	}

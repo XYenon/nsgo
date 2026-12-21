@@ -223,10 +223,10 @@ func messaging(cx *core.Scope) core.Node {
 func navButton(cx *core.Scope, flip bool, enabled func() bool, label string, onPress func()) core.Node {
 	fin := ui.FinOf(cx)
 	btn := core.View{
-		Style:     core.Style{Width: core.Pt(44), Height: core.Pt(44), CornerRadius: 22, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder),
+		Style:     core.Style{Width: core.Pt(44), Height: core.Pt(44), CornerRadius: 22, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder},
 		StyleFunc: func() core.Style { return fin.Raised().Style() },
 		Children: []core.Node{
-			core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}.WithColor(core.ColorText)},
+			core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), Color: core.ColorText}},
 		},
 	}
 	if flip {
@@ -260,7 +260,7 @@ func site(cx *core.Scope) core.Node {
 		}
 		return u
 	}
-	hostLbl := core.Text{ContentFunc: host, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FlexGrow: 1, FontSize: 13}.WithColor(core.ColorTextMuted)}
+	hostLbl := core.Text{ContentFunc: host, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: core.Style{FlexGrow: 1, FontSize: 13, Color: core.ColorTextMuted}}
 	return Card{Title: tr.MediaAWebSite(), Description: tr.MediaNavigationStateBackAndForward(), Actions: []core.Node{
 		core.Dynamic(func(*core.Scope) core.Node {
 			if state.Get().Loading {
@@ -270,16 +270,16 @@ func site(cx *core.Scope) core.Node {
 		}),
 	}, Children: []core.Node{
 		core.View{
-			Style:     core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(40), Gap: 8, Padding: core.Symmetric(0, 14), CornerRadius: 20}.WithBg(ui.ColorInset).WithBorder(1, core.ColorBorder),
+			Style:     core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(40), Gap: 8, Padding: core.Symmetric(0, 14), CornerRadius: 20, Background: ui.ColorInset, BorderWidth: 1, BorderColor: core.ColorBorder},
 			StyleFunc: func() core.Style { return fin.Track().Style() },
 			Children: []core.Node{
 				core.View{
 					Style: core.Style{Width: core.Pt(7), Height: core.Pt(7), CornerRadius: 3.5},
 					StyleFunc: func() core.Style {
 						if state.Get().Loading {
-							return core.Style{}.WithBg(core.ColorWarning)
+							return core.Style{Background: core.ColorWarning}
 						}
-						return core.Style{}.WithBg(core.ColorSuccess)
+						return core.Style{Background: core.ColorSuccess}
 					},
 				},
 				hostLbl,
@@ -333,12 +333,12 @@ func cookieStore(cx *core.Scope) core.Node {
 		})
 	}
 	row := func(cx *core.Scope, c func() core.WebCookie, _ func() int) core.Node {
-		name := core.Text{ContentFunc: func() string { return c().Name + "=" + c().Value }, MaxLines: 1, Style: core.Style{FontSize: 13, FlexShrink: core.Shrink(1)}.WithColor(core.ColorText)}
+		name := core.Text{ContentFunc: func() string { return c().Name + "=" + c().Value }, MaxLines: 1, Style: core.Style{FontSize: 13, FlexShrink: core.Shrink(1), Color: core.ColorText}}
 		name.EllipsizeMode = core.EllipsizeMiddle
 		return core.HStack(
 			core.Style{Gap: 8},
 			name,
-			core.Text{ContentFunc: func() string { return c().Domain + c().CookiePath() }, MaxLines: 1, Style: core.Style{FlexGrow: 1, FontSize: 13}.WithColor(core.ColorTextMuted)},
+			core.Text{ContentFunc: func() string { return c().Domain + c().CookiePath() }, MaxLines: 1, Style: core.Style{FlexGrow: 1, FontSize: 13, Color: core.ColorTextMuted}},
 			core.Show{When: func() bool { return c().HTTPOnly }, Then: func(*core.Scope) core.Node { return ui.Badge{Text: "HttpOnly"} }},
 		)
 	}
@@ -420,8 +420,8 @@ func player(cx *core.Scope) core.Node {
 					}, Variant: ui.MeterAccent},
 					core.HStack(
 						core.Style{AlignItems: core.AlignStretch},
-						core.Text{ContentFunc: func() string { return clockText(pos.Get()) }, Style: core.Style{FlexGrow: 1, FontSize: 13}.WithColor(core.ColorTextMuted)},
-						core.Text{ContentFunc: func() string { return clockText(dur.Get()) }, Style: core.Style{FontSize: 13}.WithColor(ui.ColorFaint)},
+						core.Text{ContentFunc: func() string { return clockText(pos.Get()) }, Style: core.Style{FlexGrow: 1, FontSize: 13, Color: core.ColorTextMuted}},
+						core.Text{ContentFunc: func() string { return clockText(dur.Get()) }, Style: core.Style{FontSize: 13, Color: ui.ColorFaint}},
 					),
 				),
 				ui.Button{Text: tr.MediaRestart(), Variant: ui.ButtonSecondary, OnPress: func() { ref.Seek(0) }},

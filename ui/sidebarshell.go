@@ -222,7 +222,7 @@ func (s SidebarShell) Render(cx *core.Scope) core.Node {
 	}
 	contentStyle := FillRest.Merge(core.Style{Overflow: core.Hidden})
 	if !inset {
-		contentStyle = contentStyle.WithBg(core.ColorBackground)
+		contentStyle.Background = core.ColorBackground
 	}
 	var content core.Node = core.View{TestID: "content", Style: contentStyle, Children: []core.Node{
 		shellHeader(cx, "content-header", func() core.Points {

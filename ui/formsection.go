@@ -79,7 +79,7 @@ func (s FormSection) formDivider(row core.Node) core.Node {
 			inset = value
 		}
 	}
-	return core.View{Class: "last:hidden", Style: core.Style{Height: core.Pt(1), Margin: core.Edges{Left: inset}}.WithBg(ColorLine)}
+	return core.View{Class: "last:hidden", Style: core.Style{Height: core.Pt(1), Margin: core.Edges{Left: inset}, Background: ColorLine}}
 }
 
 // The rows' metrics: their least height, their padding at the sides and

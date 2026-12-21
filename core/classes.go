@@ -631,7 +631,7 @@ func (n *node) resizeMode(own, def ResizeMode) ResizeMode {
 // style's, classes included, else its own.
 func (n *node) textLimits() (int, EllipsizeMode) {
 	tn := n.text
-	lines := cmpOr(n.style.NumberOfLines, tn.maxLines)
+	lines := cmpOr(n.style.NumberOfLines, int(tn.maxLines))
 	return max(lines, 0), cmpOr(n.style.TextOverflow, tn.ellipsize)
 }
 

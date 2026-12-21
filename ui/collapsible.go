@@ -73,7 +73,7 @@ func disclosureArrow(cx *core.Scope, open func() bool) core.Node {
 			}
 			return lucide.ChevronRight()
 		},
-		Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize)}.WithColor(core.ColorTextMuted),
+		Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize), Color: core.ColorTextMuted},
 	}
 	s := core.Style{FlexShrink: core.NoShrink}
 	if !ReduceMotion(cx) {

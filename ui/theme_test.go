@@ -68,7 +68,7 @@ func showcase(cx *core.Scope) core.Node {
 				return core.Text{ContentFunc: func() string { return rows[r.Index()] }}
 			}, Style: core.Style{Height: core.Pt(120)}},
 		ListRow{Icon: lucide.Folder, Title: "Row title", SubtitleIcon: lucide.GitBranch, Subtitle: "Row subtitle",
-			Trailing: core.Text{Content: "2m", Style: core.Style{FontSize: 11}.WithColor(core.ColorTextMuted)}, SubtitleTrailing: core.Text{Content: "Done", Style: core.Style{FontSize: 11}.WithColor(core.ColorTextMuted)},
+			Trailing: core.Text{Content: "2m", Style: core.Style{FontSize: 11, Color: core.ColorTextMuted}}, SubtitleTrailing: core.Text{Content: "Done", Style: core.Style{FontSize: 11, Color: core.ColorTextMuted}},
 			Selected: on.Get, Dimmed: func() bool { return false }, OnPress: func() {}},
 		TextView{Markdown: "# Title\n\nSome `code`, a [link](https://example.com) and\n\n> a quote.\n"},
 		ResizablePanelGroup{HandleLabel: "Resize", Style: core.Style{Height: core.Pt(60)},
@@ -198,7 +198,7 @@ func TestExtendedSemanticColorRolesMatchColorsOf(t *testing.T) {
 	headless(t)
 	roles := []struct {
 		id    string
-		color core.DeferredColor
+		color core.Color
 		want  func(Colors) core.Color
 	}{
 		{"inset", ColorInset, Colors.Inset},
@@ -231,7 +231,7 @@ func TestExtendedSemanticColorRolesMatchColorsOf(t *testing.T) {
 				scope = cx
 				children := make([]core.Node, 0, len(roles))
 				for _, r := range roles {
-					children = append(children, core.View{TestID: r.id, Style: core.Style{Width: core.Pt(10), Height: core.Pt(10)}.WithBg(r.color)})
+					children = append(children, core.View{TestID: r.id, Style: core.Style{Width: core.Pt(10), Height: core.Pt(10), Background: r.color}})
 				}
 				return core.VStack(core.Style{}, children...)
 			})

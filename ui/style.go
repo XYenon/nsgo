@@ -150,7 +150,8 @@ func sheetContent(cx *core.Scope, side core.Placement, children []core.Node, noG
 				Height:       core.Pt(5),
 				CornerRadius: 3,
 				Margin:       core.Edges{Bottom: 8},
-			}.WithBg(core.ColorBorder),
+				Background:   core.ColorBorder,
+			},
 		})
 	}
 	safe := core.EnvEdges{Bottom: core.EnvSafeArea}
@@ -174,22 +175,22 @@ func tooltipBubble(cx *core.Scope, content string, contentFunc func() string) co
 }
 
 func tooltipBubbleShortcut(cx *core.Scope, content string, contentFunc func() string, shortcut string) core.Node {
-	label := core.Text{Content: content, ContentFunc: contentFunc, Style: TypeCaption.WithColor(core.ColorBackground)}
+	label := core.Text{Content: content, ContentFunc: contentFunc, Style: TypeCaption.Merge(core.Style{Color: core.ColorBackground})}
 	if shortcut == "" {
-		return core.View{Style: core.Style{CornerRadius: RadiusSmall, Padding: core.Symmetric(4, 8), MaxWidth: core.Pt(280)}.WithBg(core.ColorText),
+		return core.View{Style: core.Style{CornerRadius: RadiusSmall, Padding: core.Symmetric(4, 8), MaxWidth: core.Pt(280), Background: core.ColorText},
 			StyleFunc: func() core.Style {
 				return core.Style{Shadows: FinOf(cx).Raised().Shadows}
 			},
 			Children: []core.Node{label}}
 	}
-	label.Style = TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}).WithColor(core.ColorBackground)
+	label.Style = TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorBackground})
 	key := core.Show{
 		When: func() bool { return showShortcuts(cx) },
 		Then: func(cx *core.Scope) core.Node {
 			return core.Text{
 				ContentFunc: func() string { return cx.KeyLabel(shortcut) },
 				MaxLines:    1,
-				Style:       TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink}).WithColor(core.ColorBackground.Faded(0.6)),
+				Style:       TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink, Color: core.ColorBackground.Faded(0.6)}),
 			}
 		},
 	}
@@ -197,7 +198,8 @@ func tooltipBubbleShortcut(cx *core.Scope, content string, contentFunc func() st
 		Style: core.Style{
 			Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8,
 			CornerRadius: RadiusSmall, Padding: core.Symmetric(4, 8), MaxWidth: core.Pt(280),
-		}.WithBg(core.ColorText),
+			Background: core.ColorText,
+		},
 		StyleFunc: func() core.Style {
 			return core.Style{Shadows: FinOf(cx).Raised().Shadows}
 		},

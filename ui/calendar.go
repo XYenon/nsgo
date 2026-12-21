@@ -84,17 +84,17 @@ func calendarConfig(cx *core.Scope, months, firstDay int, disabled func(time.Tim
 
 // calendarItem is what an item of a calendar says.
 func calendarItem(cx *core.Scope, e base.CalendarEntry, titled bool) core.Node {
-	text := func(s string, style core.Style, color core.ColorSource) core.Node {
-		return core.Text{Content: s, MaxLines: 1, Style: TypeBody.Merge(style).WithColor(color)}
+	text := func(s string, style core.Style, color core.Color) core.Node {
+		return core.Text{Content: s, MaxLines: 1, Style: TypeBody.Merge(style).Merge(core.Style{Color: color})}
 	}
 	day := func(month int) time.Time {
 		return time.Date(e.Year, time.Month(max(month, 1)), 1, 0, 0, 0, 0, time.UTC)
 	}
 	switch e.Kind {
 	case base.CalendarPrevious:
-		return core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize)}.WithColor(core.ColorTextMuted)}
+		return core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize), Color: core.ColorTextMuted}}
 	case base.CalendarNext:
-		return core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize)}.WithColor(core.ColorTextMuted)}
+		return core.Icon{SVGFunc: lucide.ChevronRight, Style: core.Style{Width: core.Pt(iconSize), Height: core.Pt(iconSize), Color: core.ColorTextMuted}}
 	case base.CalendarMonthToggle:
 		if titled {
 			return text(locales.CalendarMonth(cx, day(e.Month)), core.Style{FontWeight: Medium}, core.ColorText)

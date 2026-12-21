@@ -10,9 +10,14 @@ order: 22
 `core.Style` 用一个 Go 值描述盒子的布局、外观和文字。未设置的字段保持未设置，所以样式可以叠加：`Merge` 只取后一个样式设置了的字段，子元素继承文字相关的字段。
 
 ```go
-card := core.Style{CornerRadius: 12, Padding: core.All(16), Gap: 12}.
-	WithBg(core.ColorSurface).
-	WithBorder(1, core.ColorBorder)
+card := core.Style{
+	Background:   core.ColorSurface,
+	CornerRadius: 12,
+	Padding:      core.All(16),
+	Gap:          12,
+	BorderWidth:  1,
+	BorderColor:  core.ColorBorder,
+}
 ```
 
 - **颜色**：`core.RGB`、`core.RGBA`、`core.ParseColor`（`currentColor` 和延迟 `color-mix()` 用 `core.ParseColorValue`）；`core.Transparent` 清除颜色，`core.CurrentColor` 等延迟颜色放在 `Style.DeferredColors` 中。
@@ -84,21 +89,26 @@ cx.SetTheme(theme)
 
 ## 组件中的颜色
 
-把语义颜色传给 `Style` 辅助方法（`WithBg`、`WithColor`、`WithBorder`、`WithBorderColor`、`WithHover`、`WithActive`、`WithSelected`、`WithFocusVisible`），视图无需 `StyleFunc` 就能自动跟随主题和外观变化：
+语义主题色（`core.Color*`、`ui.Color*`、`core.ThemeColor`）本身就是 `core.Color` 值，直接填到 `Style` 字段（`Background`、`Color`、`BorderColor`、`Hover` 等）即可，视图无需 `StyleFunc` 就能自动跟随主题和外观变化：
 
 ```go
-row := core.Style{Gap: 12, Padding: core.Symmetric(12, 16), CornerRadius: 8}.
-	WithBg(core.ColorSurface).
-	WithBorder(1, core.ColorBorder).
-	WithHover(core.Style{}.WithBg(core.ColorSurfaceHover))
+row := core.Style{
+	Gap:          12,
+	Padding:      core.Symmetric(12, 16),
+	CornerRadius: 8,
+	Background:   core.ColorSurface,
+	BorderWidth:  1,
+	BorderColor:  core.ColorBorder,
+	Hover:        &core.Style{Background: core.ColorSurfaceHover},
+}
 
 core.HStack(row,
-	core.Text{Content: "你好", Style: core.Style{FontSize: 15}.WithColor(core.ColorText)},
+	core.Text{Content: "你好", Style: core.Style{FontSize: 15, Color: core.ColorText}},
 )
 ```
 
-- `core.Color*`（`ColorBackground`、`ColorSurface`、`ColorText`、`ColorTextMuted`、`ColorBorder`、`ColorAccent`、`ColorDanger` 等）和 `ui.Color*`（`ColorInset`、`ColorRaised`、`ColorLine`、`ColorFaint`、`ColorCode` 等）在提交时按当前 scope 的调色板解析，无需 `StyleFunc` 即可跟随浅色、深色和自定义主题。
-- `core.ThemeColor("card")` 查找任意 `Palette.Colors` 令牌（包括 shadcn/ui 名称），`.Faded(0.15)` 缩放颜色的透明度。
+- `core.Color*`（`ColorBackground`、`ColorSurface`、`ColorText`、`ColorTextMuted`、`ColorBorder`、`ColorAccent`、`ColorDanger` 等）和 `ui.Color*`（`ColorInset`、`ColorRaised`、`ColorLine`、`ColorFaint`、`ColorCode` 等）都是直接赋给 `Style` 字段的 `core.Color` 值，在提交时按当前 scope 的调色板解析，无需 `StyleFunc` 即可跟随浅色、深色和自定义主题。
+- `core.ThemeColor("card")` 返回任意 `Palette.Colors` 令牌（包括 shadcn/ui 名称）对应的 `core.Color`，`.Faded(0.15)` 缩放颜色的透明度。
 - 需要动态混色或由 signal 驱动颜色时，在 `StyleFunc` 中读取 `ui.ColorsOf(cx)`（和 `ui.TintsOf(cx)`）。
 
 ## 指针

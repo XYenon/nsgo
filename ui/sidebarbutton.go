@@ -44,11 +44,11 @@ func (b SidebarButton) Render(cx *core.Scope) core.Node {
 	label := core.Text{
 		Content:  b.Text,
 		MaxLines: 1,
-		Style:    core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithColor(ink),
+		Style:    core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1), Color: ink},
 	}
 	var children []core.Node
 	if b.Icon != nil {
-		children = append(children, core.Icon{SVGFunc: b.Icon, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}.WithColor(core.ColorTextMuted)})
+		children = append(children, core.Icon{SVGFunc: b.Icon, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorTextMuted}})
 	}
 	children = append(children, label)
 	if b.Shortcut != "" {
@@ -56,7 +56,7 @@ func (b SidebarButton) Render(cx *core.Scope) core.Node {
 			When: func() bool { return showShortcuts(cx) },
 			Then: func(cx *core.Scope) core.Node {
 				return core.Text{ContentFunc: func() string { return cx.KeyLabel(b.Shortcut) }, MaxLines: 1,
-					Style: TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink}).WithColor(core.ColorTextMuted)}
+					Style: TypeCaption.Merge(core.Style{FlexShrink: core.NoShrink, Color: core.ColorTextMuted})}
 			},
 		})
 	}

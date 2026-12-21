@@ -32,9 +32,6 @@ type (
 	// view's inherited text color (CSS currentColor) or active Palette, carried
 	// separately from literal 32-bit RGBA Color values.
 	DeferredColor = driver.DeferredColor
-	// ColorSource is a color value accepted by Style color helpers: either a
-	// literal 32-bit RGBA Color or a DeferredColor.
-	ColorSource = driver.ColorSource
 	// ColorValue is either a literal 32-bit RGBA Color or a DeferredColor.
 	ColorValue = driver.ColorValue
 	// Filter is one of CSS's filter functions; Blur, Brightness and the
@@ -206,11 +203,11 @@ var (
 	ColorScrollbar      = driver.ColorScrollbar
 )
 
-// ThemeColor returns a semantic DeferredColor that resolves name against the
-// active Palette (built-in role names in camelCase or kebab-case, or any entry
-// in Palette.Colors such as ui's "inset" or shadcn tokens like "card" and
+// ThemeColor returns a semantic Color that resolves name against the active
+// Palette (built-in role names in camelCase or kebab-case, or any entry in
+// Palette.Colors such as ui's "inset" or shadcn tokens like "card" and
 // "muted-foreground").
-func ThemeColor(name string) DeferredColor { return driver.ThemeColor(name) }
+func ThemeColor(name string) Color { return driver.ThemeColor(name) }
 
 // Transparent is a color that draws nothing but, unlike 0, is set: a
 // border Transparent colors draws none, where one left 0 draws in the

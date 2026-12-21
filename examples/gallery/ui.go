@@ -60,12 +60,12 @@ func themeMenu(cx *core.Scope) core.Node {
 		}
 		return lucide.Monitor()
 	}
-	hoverBg := core.Style{}.WithBg(core.ColorSurfaceHover)
-	activeBg := core.Style{}.WithBg(core.ColorSurfacePressed)
+	hoverBg := core.Style{Background: core.ColorSurfaceHover}
+	activeBg := core.Style{Background: core.ColorSurfacePressed}
 	return ui.Menu{Placement: core.PlaceTop, Align: core.AlignEnd, Label: locales.Theme(cx), TestID: "theme-menu",
 		Face: core.VStack(
 			core.Style{Width: core.Pt(30), Height: core.Pt(30), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, CornerRadius: 8, GroupStyle: &core.GroupStyle{Hover: &hoverBg, Active: &activeBg, Expanded: &hoverBg}},
-			core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}.WithColor(core.ColorTextMuted)},
+			core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), Color: core.ColorTextMuted}},
 		),
 		Children: []core.Node{
 			item(core.AppearanceSystem, locales.ThemeSystem(cx)),
@@ -181,7 +181,7 @@ func demoPage(cx *core.Scope, p pageProps, cards ...cardFunc) core.Node {
 		})
 	}
 	return core.Scroll{Ref: p.ref, TestID: "demo-scroll", Behavior: p.behavior, BehaviorFunc: p.behaviorFunc,
-		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithBg(core.ColorBackground),
+		Style:    core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), Background: core.ColorBackground},
 		Children: append([]core.Node{body}, p.after...)}
 }
 
@@ -246,10 +246,10 @@ func pageHeader(cx *core.Scope, p pageHeaderProps) core.Node {
 					shell.nav.Pop(1)
 				}
 			},
-			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(32), Gap: 2, Padding: core.Edges{Right: 10, Left: 4}, CornerRadius: ui.RadiusControl}.WithHover(core.Style{}.WithBg(core.ColorSurfaceHover)).WithActive(core.Style{}.WithBg(core.ColorSurfacePressed)),
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Height: core.Pt(32), Gap: 2, Padding: core.Edges{Right: 10, Left: 4}, CornerRadius: ui.RadiusControl, Hover: &core.Style{Background: core.ColorSurfaceHover}, Active: &core.Style{Background: core.ColorSurfacePressed}},
 			Children: []core.Node{
-				core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}, StyleFunc: func() core.Style { return core.Style{}.WithColor(tint()) }},
-				core.Text{Content: tr.UiBack(), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium}, StyleFunc: func() core.Style { return core.Style{}.WithColor(tint()) }},
+				core.Icon{SVGFunc: lucide.ChevronLeft, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18)}, StyleFunc: func() core.Style { return core.Style{Color: tint()} }},
+				core.Text{Content: tr.UiBack(), Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium}, StyleFunc: func() core.Style { return core.Style{Color: tint()} }},
 			},
 		}
 		btn.HitSlop = core.All(6)
@@ -257,7 +257,7 @@ func pageHeader(cx *core.Scope, p pageHeaderProps) core.Node {
 	}})
 	center := p.center
 	if center == nil {
-		center = core.Text{Content: p.title, MaxLines: 1, Role: core.RoleHeader, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithColor(core.ColorText)}
+		center = core.Text{Content: p.title, MaxLines: 1, Role: core.RoleHeader, Style: core.Style{FontSize: 15, FontWeight: core.FontWeightSemibold, FlexGrow: 1, FlexShrink: core.Shrink(1), Color: core.ColorText}}
 	}
 	children = append(children, core.View{
 		Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, FlexGrow: 1},
@@ -291,7 +291,7 @@ func headerStyle(cx *core.Scope) func() core.Style {
 
 // pageStyle is a page's background, for a StyleFunc.
 func pageStyle(cx *core.Scope) func() core.Style {
-	return func() core.Style { return core.Style{}.WithBg(core.ColorBackground) }
+	return func() core.Style { return core.Style{Background: core.ColorBackground} }
 }
 
 // screen is a page a demo pushes: the system header on phones, the app's

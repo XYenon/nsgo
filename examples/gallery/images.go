@@ -50,7 +50,7 @@ func frameInk(cx *core.Scope) func() core.Style {
 
 // imageNote is a quiet label under a tile, code for API values.
 func imageNote(cx *core.Scope, s string, isCode bool) core.Node {
-	t := core.Text{Content: s, MaxLines: 1, Style: core.Style{FontSize: 13, TextAlign: core.TextAlignCenter}.WithColor(core.ColorTextMuted)}
+	t := core.Text{Content: s, MaxLines: 1, Style: core.Style{FontSize: 13, TextAlign: core.TextAlignCenter, Color: core.ColorTextMuted}}
 	if isCode {
 		t.Style.FontFamily = ui.Mono
 	}
@@ -66,7 +66,7 @@ func imageTile(cx *core.Scope, noteText string, isCode bool, height core.Points,
 	return core.VStack(
 		core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), Gap: 8},
 		core.View{
-			Style:     core.Style{Height: core.Pt(height), CornerRadius: ui.RadiusControl, BorderCurve: core.BorderCurveContinuous, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Overflow: core.Hidden}.WithBg(ui.ColorRaised).WithBorder(1, core.ColorBorder),
+			Style:     core.Style{Height: core.Pt(height), CornerRadius: ui.RadiusControl, BorderCurve: core.BorderCurveContinuous, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Overflow: core.Hidden, Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorBorder},
 			StyleFunc: func() core.Style { return fin.Raised().Style() },
 			Children:  []core.Node{child},
 		},
@@ -97,7 +97,7 @@ func resizeModes(cx *core.Scope) core.Node {
 
 func imageCorners(cx *core.Scope) core.Node {
 	tr := locales.For(cx)
-	sq := imageFrame(cx, core.Style{Width: core.Pt(88), Height: core.Pt(88)}).WithBorderColor(core.ColorBorder).WithBg(ui.ColorRaised)
+	sq := imageFrame(cx, core.Style{Width: core.Pt(88), Height: core.Pt(88)}).Merge(core.Style{BorderColor: core.ColorBorder, Background: ui.ColorRaised})
 	item := func(s core.Style, name string) core.Node {
 		return core.VStack(
 			core.Style{AlignItems: core.AlignCenter, Gap: 8},
@@ -109,7 +109,7 @@ func imageCorners(cx *core.Scope) core.Node {
 		core.HStack(
 			core.Style{AlignItems: core.AlignStretch, JustifyContent: core.JustifySpaceBetween},
 			item(core.Style{CornerRadius: 44}, tr.ImagesCircle()),
-			item(core.Style{CornerRadius: 18}.WithBorder(2, core.ColorAccent), tr.ImagesBorder()),
+			item(core.Style{CornerRadius: 18, BorderWidth: 2, BorderColor: core.ColorAccent}, tr.ImagesBorder()),
 			item(core.Style{CornerRadii: core.Corners{TopLeft: 40, BottomRight: 40}}, tr.ImagesTwoCorners()),
 		),
 	}}
@@ -314,23 +314,22 @@ func imageEvents(cx *core.Scope) core.Node {
 				OnLoadEnd:   func() { log("OnLoadEnd") }},
 			core.VStack(
 				core.Style{FlexGrow: 1, Gap: 4},
-				core.Text{Content: "picsum.photos", Style: core.Style{FontSize: 13}.WithColor(core.ColorText)},
-				core.Text{ContentFunc: func() string { return tr.ImagesLoaded() + loaded.Get() + tr.ImagesPx() }, Style: core.Style{FontSize: 13}.WithColor(core.ColorSuccess)},
+				core.Text{Content: "picsum.photos", Style: core.Style{FontSize: 13, Color: core.ColorText}},
+				core.Text{ContentFunc: func() string { return tr.ImagesLoaded() + loaded.Get() + tr.ImagesPx() }, Style: core.Style{FontSize: 13, Color: core.ColorSuccess}},
 			),
 		),
 		core.HStack(
-			core.Style{Gap: 12, Padding: core.Edges{Top: 12}}.WithBorderTop(1, ui.ColorLine),
+			core.Style{Gap: 12, Padding: core.Edges{Top: 12}, Borders: core.Edges{Top: 1}, BorderColors: core.EdgeColors{Top: ui.ColorLine}},
 			core.VStack(
-				thumb.WithBg(ui.ColorRaised).WithBorder(1, core.ColorDanger.Faded(0.4)).Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}),
+				thumb.Merge(core.Style{Background: ui.ColorRaised, BorderWidth: 1, BorderColor: core.ColorDanger.Faded(0.4), AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}),
 				core.Image{Source: core.Src("https://example.invalid/missing.png"), OnError: func(err error) { failed.Set(err.Error()) },
-					Style: thumb.Merge(core.Style{Position: core.Absolute, Left: core.Pt(-1), Top: core.Pt(-1), BorderWidth: 0, Background: transparent}).
-						WithBorderColor(core.ColorBorder)},
-				core.Text{Content: "×", Style: core.Style{FontSize: 20}.WithColor(core.ColorDanger)},
+					Style: thumb.Merge(core.Style{Position: core.Absolute, Left: core.Pt(-1), Top: core.Pt(-1), BorderWidth: 0, Background: transparent, BorderColor: core.ColorBorder})},
+				core.Text{Content: "×", Style: core.Style{FontSize: 20, Color: core.ColorDanger}},
 			),
 			core.VStack(
 				core.Style{FlexGrow: 1, Gap: 4},
-				core.Text{Content: "example.invalid", Style: core.Style{FontSize: 13}.WithColor(core.ColorText)},
-				core.Text{ContentFunc: failed.Get, MaxLines: 3, Style: core.Style{FontSize: 13}.WithColor(core.ColorDanger)},
+				core.Text{Content: "example.invalid", Style: core.Style{FontSize: 13, Color: core.ColorText}},
+				core.Text{ContentFunc: failed.Get, MaxLines: 3, Style: core.Style{FontSize: 13, Color: core.ColorDanger}},
 			),
 		),
 		core.HStack(

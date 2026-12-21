@@ -440,14 +440,14 @@ func (s TabShell) sidebar(cx *core.Scope, selected func() int, change func(int),
 		}
 		var content []core.Node
 		if tab.Icon != nil {
-			content = append(content, core.Icon{SVGFunc: tab.Icon, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16)}.WithColor(iconInk)})
+			content = append(content, core.Icon{SVGFunc: tab.Icon, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: iconInk}})
 		}
 		text := tab.Text
 		if tab.TextFunc != nil {
 			text = ""
 		}
 		caption := core.Text{Content: text, ContentFunc: tab.TextFunc, MaxLines: 1,
-			Style: core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithColor(ink)}
+			Style: core.Style{FontSize: 13, FlexGrow: 1, FlexShrink: core.Shrink(1), Color: ink}}
 		content = append(content, caption)
 		if tab.Badge != nil {
 			content = append(content, shellRowBadge(tab.Badge, colors.Danger))

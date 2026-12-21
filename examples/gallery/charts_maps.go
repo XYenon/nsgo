@@ -140,9 +140,9 @@ func factorsCard(cx *core.Scope) core.Node {
 		}
 		v := core.VStack(
 			core.Style{Width: core.Pt(0), Height: core.Pt(0), Position: core.Absolute, Left: core.Pct(float32(50 + labelAt*sin)), Top: core.Pct(float32(50 - labelAt*cos)), AlignItems: away(sin), JustifyContent: core.Justify(away(-cos))},
-			core.Text{Content: f.name, Style: core.Style{Width: core.Pt(64), FontSize: 10.5, FontFamily: ui.Mono, NumberOfLines: 1, TextAlign: align}.WithColor(ui.ColorFaint), StyleFunc: func() core.Style {
+			core.Text{Content: f.name, Style: core.Style{Width: core.Pt(64), FontSize: 10.5, FontFamily: ui.Mono, NumberOfLines: 1, TextAlign: align, Color: ui.ColorFaint}, StyleFunc: func() core.Style {
 				if hover.Get() == i {
-					return core.Style{}.WithColor(accent())
+					return core.Style{Color: accent()}
 				}
 				return core.Style{}
 			}},
@@ -194,13 +194,13 @@ func factorsCard(cx *core.Scope) core.Node {
 						return upper(tr.ChartsAllSixFactors())
 					}),
 					baseline(8,
-						core.Text{ContentFunc: func() string { return fixed(ours(), 1) }, Style: core.Style{FontSize: 26, FontWeight: core.FontWeightSemibold, FontVariant: core.FontTabularNums, LetterSpacing: -0.6}.WithColor(core.ColorText)},
+						core.Text{ContentFunc: func() string { return fixed(ours(), 1) }, Style: core.Style{FontSize: 26, FontWeight: core.FontWeightSemibold, FontVariant: core.FontTabularNums, LetterSpacing: -0.6, Color: core.ColorText}},
 						core.Text{ContentFunc: func() string {
 							if _, ok := shown(); ok {
 								return tr.ChartsScore()
 							}
 							return tr.ChartsMeanScore()
-						}, Style: core.Style{FontSize: 12}.WithColor(core.ColorTextMuted)}),
+						}, Style: core.Style{FontSize: 12, Color: core.ColorTextMuted}}),
 				),
 				core.VStack(
 					core.Style{Gap: 6},
@@ -740,8 +740,8 @@ func allocationCard(cx *core.Scope) core.Node {
 					}
 					return s.id + " · " + upper(s.class)
 				}),
-				core.Text{ContentFunc: func() string { return shown().name }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium}.WithColor(core.ColorText)},
-				core.Text{ContentFunc: func() string { return tr.ChartsOfThePortfolio(kUSD(valueOf(shown())), weight(valueOf(shown()))) }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums}.WithColor(core.ColorTextMuted)}),
+				core.Text{ContentFunc: func() string { return shown().name }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, Color: core.ColorText}},
+				core.Text{ContentFunc: func() string { return tr.ChartsOfThePortfolio(kUSD(valueOf(shown())), weight(valueOf(shown()))) }, Style: core.Style{FontSize: 12, FontVariant: core.FontTabularNums, Color: core.ColorTextMuted}}),
 			LabelFunc: func() string { return tr.ChartsAllocationLabel(kUSD(total()), itoa(len(assetClasses))) },
 			AccessibilityValue: func() core.AccessibilityValue {
 				s := shown()
@@ -856,11 +856,11 @@ func watchlistCard(cx *core.Scope) core.Node {
 					change := func() float64 { c := closes(); return (c[len(c)-1]/c[0] - 1) * 100 }
 					tone := func() core.Color { return upDown(change()).Color(cx) }
 					return core.HStack(
-						core.Style{Gap: 12, Height: core.Pt(watchRow)}.WithBorderBottom(1, ui.ColorLine),
+						core.Style{Gap: 12, Height: core.Pt(watchRow), Borders: core.Edges{Bottom: 1}, BorderColors: core.EdgeColors{Bottom: ui.ColorLine}},
 						core.VStack(
 							core.Style{FlexGrow: 1, Gap: 2},
-							core.Text{ContentFunc: func() string { return w().symbol }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, FontFamily: ui.Mono}.WithColor(core.ColorText)},
-							core.Text{ContentFunc: func() string { return w().name }, MaxLines: 1, Style: core.Style{FontSize: 11.5}.WithColor(ui.ColorFaint)},
+							core.Text{ContentFunc: func() string { return w().symbol }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightSemibold, FontFamily: ui.Mono, Color: core.ColorText}},
+							core.Text{ContentFunc: func() string { return w().name }, MaxLines: 1, Style: core.Style{FontSize: 11.5, Color: ui.ColorFaint}},
 						),
 						plot.Plot{
 							Y:                closes,
@@ -879,8 +879,8 @@ func watchlistCard(cx *core.Scope) core.Node {
 						},
 						core.VStack(
 							core.Style{Width: core.Pt(72), AlignItems: core.AlignEnd, Gap: 2},
-							core.Text{ContentFunc: func() string { return fixed(w().last, 2) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}.WithColor(core.ColorText)},
-							core.Text{ContentFunc: func() string { return pct(change(), 2) }, Style: core.Style{FontSize: 11.5, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{}.WithColor(tone()) }},
+							core.Text{ContentFunc: func() string { return fixed(w().last, 2) }, Style: core.Style{FontSize: 13, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums, Color: core.ColorText}},
+							core.Text{ContentFunc: func() string { return pct(change(), 2) }, Style: core.Style{FontSize: 11.5, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{Color: tone()} }},
 						),
 					)
 				}},

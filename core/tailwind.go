@@ -293,7 +293,7 @@ func (p *classProps) resolveCurrent(s *Style) {
 		s.clearColor()
 	}
 	text := s.Color
-	if text == 0 || (s.DeferredColors != nil && s.DeferredColors.Color.IsSet()) {
+	if text == 0 || effectiveDeferred(s.Color, s.deferred().Color).IsSet() {
 		return
 	}
 	if s.DeferredColors != nil {
@@ -437,7 +437,7 @@ func (p *classProps) finish(s *Style) {
 		if c.Color != 0 {
 			return c.Color, DeferredColor{}
 		}
-		if s.Color != 0 && (s.DeferredColors == nil || !s.DeferredColors.Color.IsSet()) {
+		if s.Color != 0 && !effectiveDeferred(s.Color, s.deferred().Color).IsSet() {
 			return s.Color, DeferredColor{}
 		}
 		return 0, CurrentColor
@@ -525,7 +525,10 @@ func (p *classProps) finish(s *Style) {
 			if cv.Deferred.IsSet() {
 				return ColorValue{Deferred: cv.Deferred.WithAlpha(0)}
 			}
-			return ColorValue{Color: cv.Color &^ 0xff}
+			if d := effectiveDeferred(cv.Color, DeferredColor{}); d.IsSet() {
+				return ColorValue{Deferred: d.WithAlpha(0)}
+			}
+			return ColorValue{Color: Color(uint32(cv.Color) &^ 0xff)}
 		}
 		from, to := g.from, g.to
 		if !from.set {

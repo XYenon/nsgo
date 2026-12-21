@@ -220,8 +220,8 @@ func (s Settings) layout(cx *core.Scope, narrow bool) core.Node {
 		}
 		side = append(side, core.View{Style: FillRest, Children: []core.Node{s.sidebar(cx)}})
 		children = append([]core.Node{
-			core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(216), FlexShrink: core.NoShrink}.WithBg(core.ColorText.Faded(0.035)), Children: side},
-			core.View{Style: core.Style{Width: core.Pt(1), FlexShrink: core.NoShrink}.WithBg(core.ColorBorder)},
+			core.View{TestID: "settings-sidebar", Style: core.Style{Width: core.Pt(216), FlexShrink: core.NoShrink, Background: core.ColorText.Faded(0.035)}, Children: side},
+			core.View{Style: core.Style{Width: core.Pt(1), FlexShrink: core.NoShrink, Background: core.ColorBorder}},
 		}, children...)
 	}
 	return core.View{TestID: s.TestID, Style: FillRest.Merge(core.Style{Direction: core.Row}), Children: children}
@@ -233,7 +233,7 @@ func (s Settings) heading(cx *core.Scope, title func() string, close bool) core.
 		ContentFunc: title,
 		MaxLines:    1,
 		Role:        core.RoleHeader,
-		Style:       core.Style{FontSize: 13, FontWeight: Bold, FlexGrow: 1, FlexShrink: core.Shrink(1)}.WithColor(core.ColorText),
+		Style:       core.Style{FontSize: 13, FontWeight: Bold, FlexGrow: 1, FlexShrink: core.Shrink(1), Color: core.ColorText},
 	}
 	children := []core.Node{text}
 	if close && s.HeaderActions != nil {
@@ -254,7 +254,7 @@ func (s Settings) search(cx *core.Scope) core.Node {
 			Padding: core.Symmetric(0, 10), CornerRadius: 8, BorderCurve: core.BorderCurveContinuous,
 			BorderWidth: 1, BorderColor: colors.FieldBorder(), Background: colors.Field()})
 	}, Children: []core.Node{
-		core.Icon{SVGFunc: lucide.Search, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}.WithColor(ColorFaint)},
+		core.Icon{SVGFunc: lucide.Search, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: ColorFaint}},
 		base.Input{Value: s.Query.Get, OnChange: s.Query.Set, Placeholder: s.SearchPlaceholder, Label: s.SearchLabel, TestID: "settings-search",
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), FontSize: 13},
 			StyleFunc: func() core.Style {
@@ -306,7 +306,7 @@ func (s Settings) chips(cx *core.Scope) core.Node {
 				}
 				return core.Style{BorderColor: colors.Border()}
 			},
-			Children: dimmed(c.Dimmed, core.Icon{SVGFunc: c.Icon, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14)}.WithColor(core.ColorAccent)}, textNode(label, labelFunc, 13, Medium, core.ColorText))})
+			Children: dimmed(c.Dimmed, core.Icon{SVGFunc: c.Icon, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorAccent}}, textNode(label, labelFunc, 13, Medium, core.ColorText))})
 	}
 	return core.Scroll{Horizontal: true, HideIndicator: true, Style: core.Style{FlexGrow: 0},
 		Children: []core.Node{core.View{Style: core.Style{Direction: core.Row, Gap: 6}, Children: chips}}}
@@ -345,7 +345,7 @@ func (s Settings) rows(cx *core.Scope, narrow bool, results []SettingsResult, se
 				nodes = append(nodes, title)
 			}
 			if category.Description != "" {
-				nodes = append(nodes, core.Text{Content: category.Description, Style: core.Style{FontSize: 13}.WithColor(core.ColorTextMuted)})
+				nodes = append(nodes, core.Text{Content: category.Description, Style: core.Style{FontSize: 13, Color: core.ColorTextMuted}})
 			}
 		}
 		switch {
@@ -360,7 +360,7 @@ func (s Settings) rows(cx *core.Scope, narrow bool, results []SettingsResult, se
 					Children: append([]core.Node{title}, group.Actions...)}
 				if !narrow {
 					row.Style.Padding, row.Style.Borders = core.Edges{Bottom: 12}, core.Edges{Bottom: 1}
-					row.Style = row.Style.WithBorderColor(core.ColorBorder)
+					row.Style.BorderColor = core.ColorBorder
 				}
 				return row
 			}
@@ -390,7 +390,7 @@ func (s Settings) rows(cx *core.Scope, narrow bool, results []SettingsResult, se
 	}
 	flush()
 	if len(nodes) == 0 {
-		nodes = append(nodes, core.Text{Content: s.EmptyText, Style: core.Style{FontSize: 13}.WithColor(core.ColorTextMuted)})
+		nodes = append(nodes, core.Text{Content: s.EmptyText, Style: core.Style{FontSize: 13, Color: core.ColorTextMuted}})
 	}
 	return core.View{Style: core.Style{Padding: core.All(20), Gap: 20}, Children: nodes}
 }
@@ -400,10 +400,10 @@ func (s Settings) rows(cx *core.Scope, narrow bool, results []SettingsResult, se
 func (s Settings) row(_ *core.Scope, item SettingsItem, stacked bool, testID string) core.Node {
 	var texts []core.Node
 	if item.Title != "" {
-		texts = append(texts, core.Text{Content: item.Title, Style: core.Style{FontSize: 13}.WithColor(core.ColorText)})
+		texts = append(texts, core.Text{Content: item.Title, Style: core.Style{FontSize: 13, Color: core.ColorText}})
 	}
 	if item.Description != "" {
-		texts = append(texts, core.Text{Content: item.Description, Style: core.Style{FontSize: 11.375, LineHeight: 16}.WithColor(core.ColorTextMuted)})
+		texts = append(texts, core.Text{Content: item.Description, Style: core.Style{FontSize: 11.375, LineHeight: 16, Color: core.ColorTextMuted}})
 	}
 	var text core.Node = core.View{Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Gap: 4}, Children: texts}
 	if item.Leading != nil {

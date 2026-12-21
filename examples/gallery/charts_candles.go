@@ -177,7 +177,7 @@ func candlesCard(cx *core.Scope) core.Node {
 	mark := func(which string) core.Node {
 		return core.Show{When: func() bool { return hover.Get() >= 0 && over.Get() != which }, Then: func(*core.Scope) core.Node {
 			v := core.View{
-				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0)}.WithBg(core.ColorText.Faded(0.06)),
+				Style: core.Style{Position: core.Absolute, Top: core.Pt(0), Bottom: core.Pt(0), Background: core.ColorText.Faded(0.06)},
 				StyleFunc: func() core.Style {
 					n := len(rows.Get())
 					start, _, _ := bandAt(max(hover.Get(), 0), n, candleInner, candleOuter)
@@ -190,7 +190,7 @@ func candlesCard(cx *core.Scope) core.Node {
 		}}
 	}
 	ohlc := func(label string, v func() float64) core.Node {
-		return core.Text{Spans: []core.Span{{Content: label + " "}, {ContentFunc: func() string { return fixed(v(), 2) }, Style: core.Style{}.WithColor(core.ColorText)}},
+		return core.Text{Spans: []core.Span{{Content: label + " "}, {ContentFunc: func() string { return fixed(v(), 2) }, Style: core.Style{Color: core.ColorText}}},
 			Style: axisText(cx)}
 	}
 	motion := chartMotion(ms(800), 0, true)
@@ -206,18 +206,18 @@ func candlesCard(cx *core.Scope) core.Node {
 			core.Style{Gap: 4},
 			core.HStack(
 				core.Style{Gap: 8},
-				core.Text{Content: "NSHL", Style: core.Style{FontSize: 13, FontFamily: ui.Mono}.WithColor(core.ColorTextMuted)},
+				core.Text{Content: "NSHL", Style: core.Style{FontSize: 13, FontFamily: ui.Mono, Color: core.ColorTextMuted}},
 				tipTitleText(cx, func() string { return upper(shown().date) }),
 			),
 			baseline(10, headline(cx, func() string { return fixed(shown().close, 2) }, nil),
-				core.Text{ContentFunc: func() string { return sign(change(), 2) + "  " + pct(change()/before(shown())*100, 2) }, Style: core.Style{FontSize: 12, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{}.WithColor(tone()) }}),
+				core.Text{ContentFunc: func() string { return sign(change(), 2) + "  " + pct(change()/before(shown())*100, 2) }, Style: core.Style{FontSize: 12, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{Color: tone()} }}),
 			core.HStack(
 				core.Style{AlignItems: core.AlignStretch, Wrap: core.Wrap, RowGap: 2, ColumnGap: 12},
 				ohlc("O", func() float64 { return shown().open }),
 				ohlc("H", func() float64 { return shown().high }),
 				ohlc("L", func() float64 { return shown().low }),
 				ohlc("C", func() float64 { return shown().close }),
-				core.Text{Spans: []core.Span{{Content: "VOL "}, {ContentFunc: func() string { return fixed(shown().volume, 1) + "M" }, Style: core.Style{}.WithColor(core.ColorText)}},
+				core.Text{Spans: []core.Span{{Content: "VOL "}, {ContentFunc: func() string { return fixed(shown().volume, 1) + "M" }, Style: core.Style{Color: core.ColorText}}},
 					Style: axisText(cx)},
 			),
 		),
@@ -435,7 +435,7 @@ func shares(m float64) string {
 
 // axisTitle is a scale's title over its axis.
 func axisTitle(_ *core.Scope, text string) core.Node {
-	return core.Text{Content: upper(text), Style: core.Style{FontSize: 10, FontFamily: ui.Mono, LetterSpacing: 0.8}.WithColor(ui.ColorFaint)}
+	return core.Text{Content: upper(text), Style: core.Style{FontSize: 10, FontFamily: ui.Mono, LetterSpacing: 0.8, Color: ui.ColorFaint}}
 }
 
 // axisTitles are each scale's title over its own axis.
@@ -513,11 +513,11 @@ func volumeCard(cx *core.Scope) core.Node {
 			core.Style{Gap: 4},
 			core.HStack(
 				core.Style{Gap: 8},
-				core.Text{Content: "ORBX", Style: core.Style{FontSize: 13, FontFamily: ui.Mono}.WithColor(core.ColorTextMuted)},
+				core.Text{Content: "ORBX", Style: core.Style{FontSize: 13, FontFamily: ui.Mono, Color: core.ColorTextMuted}},
 				tipTitleText(cx, func() string { return upper(title(shown())) }),
 			),
 			baseline(10, headline(cx, func() string { return "$" + fixed(shown().close, 2) }, nil),
-				core.Text{ContentFunc: func() string { return pct(change(), 2) }, Style: core.Style{FontSize: 12, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{}.WithColor(upDown(change()).Color(cx)) }}),
+				core.Text{ContentFunc: func() string { return pct(change(), 2) }, Style: core.Style{FontSize: 12, FontWeight: core.FontWeightMedium, FontVariant: core.FontTabularNums}, StyleFunc: func() core.Style { return core.Style{Color: upDown(change()).Color(cx)} }}),
 			core.HStack(
 				core.Style{Wrap: core.Wrap, Margin: core.Edges{Top: 4}, RowGap: 4, ColumnGap: 16},
 				chartLegend(cx, func() core.Color { return ui.Alpha(shownTone(), 0.6) }, constant(tr.ChartsVolume()), func() string { return shares(shown().volume) }),
