@@ -48,7 +48,8 @@ type scrollState struct {
 	keyboard driver.Points
 	// applied counts the core's ItemScrollTo and ItemScrollBy items,
 	// reported with each offset; follow carries an unclamped non-animated
-	// ItemScrollTo across a shrinking layout motion; sticky are its sticky cells.
+	// ItemScrollTo, or an ItemScrollBy to or past the end, across a layout motion
+	// that resizes the view; sticky are its sticky cells.
 	applied uint32
 	follow  apple.ScrollResizeFollow
 	sticky  scrollbar.StickyCells
@@ -398,7 +399,11 @@ func (v *view) setContent(size driver.Size) {
 }
 
 func scrollLimits(n objc.ID) (start, end apple.CGPoint) {
-	size := objc.Send[apple.CGSize](n, sel("contentSize"))
+	return scrollLimitsOf(n, objc.Send[apple.CGSize](n, sel("contentSize")))
+}
+
+// scrollLimitsOf are the limits scroll view n has with content of another size.
+func scrollLimitsOf(n objc.ID, size apple.CGSize) (start, end apple.CGPoint) {
 	in := objc.Send[edgeInsets](n, sel("adjustedContentInset"))
 	seen := objc.Send[apple.CGRect](n, selBounds).Size
 	return apple.CGPoint{X: -in.Left, Y: -in.Top}, apple.CGPoint{
@@ -416,14 +421,7 @@ func (s *surface) pullBackResizedScrolls() {
 			continue
 		}
 		n := v.native
-		if objc.Send[bool](n, sel("isTracking")) || objc.Send[bool](n, sel("isDragging")) ||
-			objc.Send[bool](n, sel("isDecelerating")) || objc.Send[bool](n, sel("isZooming")) ||
-			objc.Send[bool](n, sel("isZoomBouncing")) {
-			continue
-		}
-		// The animation properties were added in iOS 17.4.
-		if (objc.Send[bool](n, sel("respondsToSelector:"), sel("isScrollAnimating")) && objc.Send[bool](n, sel("isScrollAnimating"))) ||
-			(objc.Send[bool](n, sel("respondsToSelector:"), sel("isZoomAnimating")) && objc.Send[bool](n, sel("isZoomAnimating"))) {
+		if v.scrollBusy() {
 			continue
 		}
 		if v.sc.zoom != 0 {
@@ -466,6 +464,54 @@ func (s *surface) scrollMotionSizes(v *view) (motionActive bool, currentSize, ta
 	seen := objc.Send[apple.CGRect](v.native, selBounds).Size
 	target := m.Frame.Target().Size
 	return true, [2]float64{seen.Width, seen.Height}, [2]float64{float64(target.Width), float64(target.Height)}
+}
+
+// followBy leaves an ItemScrollBy to the layout motion resizing v where the shift has to wait for it, such as a list's that keeps its end in view while the keyboard moves. The core sends the item ahead of the view's own frame, and of content that shrank, which are in rest, the items after it in the batch. A finger, a glide and UIKit's own animation take the shift at once.
+func (s *surface) followBy(v *view, d driver.Point, rest []driver.MountItem) bool {
+	moving, _, target := s.scrollMotionSizes(v)
+	content := v.sc.content
+	for i := range rest {
+		it := &rest[i]
+		if it.ID != v.id {
+			continue
+		}
+		if it.Kind == driver.ItemScrollContent {
+			content = it.Size
+		}
+		if it.Kind == driver.ItemFrame {
+			moving = s.layoutHost().Animates(v, it)
+			target = [2]float64{float64(it.Frame.Size.Width), float64(it.Frame.Size.Height)}
+			break
+		}
+	}
+	if !moving || v.sc.zoom != 0 || v.scrollBusy() {
+		return false
+	}
+	n := v.native
+	at := objc.Send[apple.CGPoint](n, selContentOffset)
+	seen := objc.Send[apple.CGRect](n, selBounds).Size
+	start, end := scrollLimitsOf(n, apple.CGSize{Width: float64(content.Width), Height: float64(content.Height)})
+	if !v.sc.follow.FollowBy(
+		d, [2]float64{at.X, at.Y}, [2]float64{start.X, start.Y}, [2]float64{end.X, end.Y},
+		moving, [2]float64{seen.Width, seen.Height}, target,
+	) {
+		return false
+	}
+	s.setScrollFollow(v, true)
+	return true
+}
+
+// scrollBusy reports whether a finger, a glide, a bounce or UIKit's own animation moves the view.
+func (v *view) scrollBusy() bool {
+	n := v.native
+	if objc.Send[bool](n, sel("isTracking")) || objc.Send[bool](n, sel("isDragging")) ||
+		objc.Send[bool](n, sel("isDecelerating")) || objc.Send[bool](n, sel("isZooming")) ||
+		objc.Send[bool](n, sel("isZoomBouncing")) {
+		return true
+	}
+	// The animation properties were added in iOS 17.4.
+	return (objc.Send[bool](n, sel("respondsToSelector:"), sel("isScrollAnimating")) && objc.Send[bool](n, sel("isScrollAnimating"))) ||
+		(objc.Send[bool](n, sel("respondsToSelector:"), sel("isZoomAnimating")) && objc.Send[bool](n, sel("isZoomAnimating")))
 }
 
 func (s *surface) advanceScrollFollows() {
@@ -610,6 +656,9 @@ func (v *view) scrollEvent(kind driver.EventKind) {
 		if s.animator.Running() {
 			s.startTicking()
 		}
+	}
+	if kind == driver.EventScroll && v.sc.follow.Relative() {
+		return // the core counts on where the follow ends, which reports it
 	}
 	o := objc.Send[apple.CGPoint](v.native, selContentOffset)
 	e := driver.Event{Kind: kind, Point: driver.Point{X: driver.Points(o.X), Y: driver.Points(o.Y)}, Count: applied}

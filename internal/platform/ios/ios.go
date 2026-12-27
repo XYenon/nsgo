@@ -308,7 +308,7 @@ type surface struct {
 	windowBackdrop   windowBackdropState
 
 	// resizedScrolls are checked after the current batch or animation step;
-	// scrollFollows are scroll views finishing a deferred ItemScrollTo across a shrinking layout motion.
+	// scrollFollows are scroll views finishing a deferred scroll command across a layout motion.
 	resizedScrolls []*view
 	scrollFollows  map[*view]bool
 	// dragHandoff and handoffGlide coordinate horizontal drags past a nested
@@ -2680,7 +2680,7 @@ func (s *surface) apply(b *driver.MountBatch) {
 				v.scrollEvent(driver.EventScroll)
 			}
 		case driver.ItemScrollBy:
-			if v.sc != nil {
+			if v.sc != nil && !s.followBy(v, it.Point, b.Items[i+1:]) {
 				if !v.sc.follow.ScrollBy(it.Point) {
 					v.sc.applied++
 				}

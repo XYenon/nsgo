@@ -65,6 +65,108 @@ func TestScrollResizeFollowTracksHorizontalShrink(t *testing.T) {
 	}
 }
 
+// A list at its end asks for a shift by what the keyboard is going to take from its viewport, or to give back.
+func TestScrollResizeFollowByKeepsTheEndAsTheKeyboardMoves(t *testing.T) {
+	const contentH = 2000.0
+	start := [2]float64{0, 0}
+	end := func(h float64) [2]float64 { return [2]float64{0, max(contentH-h, 0)} }
+	size := func(h float64) [2]float64 { return [2]float64{800, h} }
+
+	var f ScrollResizeFollow
+	step := func(h, target float64, moving bool, want float64, wantApplied uint32) {
+		t.Helper()
+		applyTo, applied, active := f.Step(start, end(h), moving, size(h), size(target))
+		if applyTo != [2]float64{0, want} || applied != wantApplied || active != (wantApplied == 0) || f.Relative() != active {
+			t.Fatalf("at height %v of %v = (%v, %d, %v), relative %v, want ([0 %v], %d, %v)",
+				h, target, applyTo, applied, active, f.Relative(), want, wantApplied, wantApplied == 0)
+		}
+	}
+	if !f.FollowBy(driver.Point{Y: 320}, end(776), start, end(776), true, size(776), size(456)) {
+		t.Fatal("the shift for a shrinking viewport is not followed")
+	}
+	step(776, 456, true, 1224, 0)
+	step(600, 456, true, 1400, 0)
+
+	// The keyboard turns back halfway, and the end goes back with it from where it is.
+	if !f.FollowBy(driver.Point{Y: -320}, end(600), start, end(600), true, size(600), size(776)) {
+		t.Fatal("the shift back for a growing viewport is not followed")
+	}
+	step(600, 776, true, 1400, 0)
+	step(700, 776, true, 1300, 0)
+	step(776, 776, false, 1224, 2)
+
+	// A row arriving meanwhile moves the end on.
+	grown := [2]float64{0, end(600)[1] + 50}
+	if !f.FollowBy(driver.Point{Y: 320}, end(776), start, end(776), true, size(776), size(456)) ||
+		!f.FollowBy(driver.Point{Y: 50}, end(600), start, grown, true, size(600), size(456)) {
+		t.Fatal("the shift for a row arriving as the viewport shrinks is not followed")
+	}
+	if applyTo, _, _ := f.Step(start, grown, true, size(600), size(456)); applyTo != grown {
+		t.Errorf("with a row more = %v, want %v", applyTo, grown)
+	}
+	if applyTo, applied, active := f.Step(start, [2]float64{0, 1594}, false, size(456), size(456)); applyTo != [2]float64{0, 1594} || applied != 2 || active {
+		t.Errorf("with a row more, settled = (%v, %d, %v), want ([0 1594], 2, false)", applyTo, applied, active)
+	}
+}
+
+// An app uncovers a row near the end by less than the keyboard takes: the shift lands as soon as the viewport has room for it.
+func TestScrollResizeFollowByStopsShortOfTheEnd(t *testing.T) {
+	start, large, small := [2]float64{0, 0}, [2]float64{800, 776}, [2]float64{800, 456}
+	var f ScrollResizeFollow
+	if !f.FollowBy(driver.Point{Y: 250}, [2]float64{0, 1224}, start, [2]float64{0, 1224}, true, large, small) {
+		t.Fatal("the shift past the end of a shrinking viewport is not followed")
+	}
+	applyTo, applied, active := f.Step(start, [2]float64{0, 1400}, true, [2]float64{800, 600}, small)
+	if applyTo != [2]float64{0, 1400} || applied != 0 || !active {
+		t.Errorf("halfway = (%v, %d, %v), want ([0 1400], 0, true)", applyTo, applied, active)
+	}
+	applyTo, applied, active = f.Step(start, [2]float64{0, 1500}, true, [2]float64{800, 500}, small)
+	if applyTo != [2]float64{0, 1474} || applied != 1 || active {
+		t.Errorf("with room for the row = (%v, %d, %v), want ([0 1474], 1, false)", applyTo, applied, active)
+	}
+}
+
+// Content that fits the grown viewport ends where it starts.
+func TestScrollResizeFollowByOfShortContent(t *testing.T) {
+	start, small, large := [2]float64{0, 0}, [2]float64{800, 400}, [2]float64{800, 700}
+	var f ScrollResizeFollow
+	if !f.FollowBy(driver.Point{Y: -100}, [2]float64{0, 100}, start, [2]float64{0, 100}, true, small, large) {
+		t.Fatal("the shift to the start for a growing viewport is not followed")
+	}
+	applyTo, applied, active := f.Step(start, [2]float64{0, 40}, true, [2]float64{800, 460}, large)
+	if applyTo != [2]float64{0, 40} || applied != 0 || !active {
+		t.Errorf("halfway = (%v, %d, %v), want ([0 40], 0, true)", applyTo, applied, active)
+	}
+	applyTo, applied, active = f.Step(start, start, true, [2]float64{800, 500}, large)
+	if applyTo != start || applied != 1 || active {
+		t.Errorf("once it fits = (%v, %d, %v), want ([0 0], 1, false)", applyTo, applied, active)
+	}
+}
+
+// A shift for rows above the viewport that changed size keeps the content in place only if it moves at once.
+func TestScrollResizeFollowByLeavesOtherShiftsAlone(t *testing.T) {
+	start, small, large := [2]float64{0, 0}, [2]float64{800, 456}, [2]float64{800, 776}
+	for _, c := range []struct {
+		name         string
+		by           driver.Points
+		at, end      float64
+		moving       bool
+		size, target [2]float64
+	}{
+		{"rows above grew as the viewport shrinks", 40, 500, 1224, true, large, small},
+		{"rows above shrank as the viewport shrinks", -40, 500, 1224, true, large, small},
+		{"rows above grew as the viewport grows", 40, 1500, 1544, true, small, large},
+		{"rows above shrank as the viewport grows", -40, 1500, 1544, true, small, large},
+		{"at rest", 320, 1224, 1224, false, large, large},
+		{"moving without resizing", 320, 1224, 1224, true, large, large},
+	} {
+		var f ScrollResizeFollow
+		if f.FollowBy(driver.Point{Y: c.by}, [2]float64{0, c.at}, start, [2]float64{0, c.end}, c.moving, c.size, c.target) || f.Active() {
+			t.Errorf("%s: the shift goes along with the motion, want it at once", c.name)
+		}
+	}
+}
+
 func TestScrollResizeFollowPreservesOrderAcrossScrollByAndRetarget(t *testing.T) {
 	var f ScrollResizeFollow
 	start := [2]float64{0, 0}
