@@ -4,8 +4,10 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
+import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.TextAttribute;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -20,12 +22,14 @@ public final class InputEditsCheck {
     /** One field's props, each at its default. */
     private static final class Props {
         boolean multiline, readonly, masked, pasteReport;
-        int keyboard, maxLength, placeholder, caret, highlight;
+        int keyboard, returnKey, maxLength, placeholder, caret, highlight;
+        int submit = InputField.BLUR_AND_SUBMIT;
         String autofill = "-";
     }
 
     private static final class Fixture {
         final List<String> events = new ArrayList<>();
+        final List<Integer> imeActions = new ArrayList<>();
         final InputField field;
         final InputConnection ic;
         boolean pastes = true;
@@ -37,6 +41,11 @@ public final class InputEditsCheck {
         Fixture(Props props) throws IOException {
             Context context = new Context() {
                 @Override public Object getSystemService(String name) {
+                    if (name.equals(INPUT_METHOD_SERVICE)) return new InputMethodManager() {
+                        @Override public void restartInput(View view) {
+                            imeActions.add(((InputField) view).getImeOptions());
+                        }
+                    };
                     return name.equals(CLIPBOARD_SERVICE) ? new Clipboard() : null;
                 }
             };
@@ -70,8 +79,8 @@ public final class InputEditsCheck {
             DataOutputStream out = new DataOutputStream(buf);
             out.writeByte(p.multiline ? 1 : 0);
             out.writeInt(p.maxLength);
-            out.writeByte(InputField.BLUR_AND_SUBMIT);
-            out.writeByte(0); // returnKey
+            out.writeByte(p.submit);
+            out.writeByte(p.returnKey);
             out.writeByte(0); // capitalize
             out.writeByte(0); // flags
             out.writeInt(p.autofill.length());
@@ -119,11 +128,27 @@ public final class InputEditsCheck {
     public static void main(String[] args) throws Exception {
         lines();
         keys();
+        returnKeys();
         readonly();
         pastes();
         reset();
         numberLanguage();
         heldValues();
+    }
+
+    private static void returnKeys() throws IOException {
+        Props p = new Props();
+        Fixture f = new Fixture(p);
+        p.submit = InputField.SUBMIT;
+        p.returnKey = 5; // ReturnKeySend
+        f.configure(p);
+        f.configure(p);
+        p.returnKey = 0; // ReturnKeyDefault
+        f.configure(p);
+        p.submit = InputField.BLUR_AND_SUBMIT;
+        f.configure(p);
+        check("return keys seen by the keyboard", f.imeActions,
+                List.of(EditorInfo.IME_ACTION_SEND, EditorInfo.IME_ACTION_NONE, EditorInfo.IME_ACTION_DONE));
     }
 
     /** A value set during a composition shows once it ends with nothing committed or the text the app has heard, unreported; a commit of other text is a newer edit, as field.State has it. */

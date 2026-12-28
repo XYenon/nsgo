@@ -1149,7 +1149,12 @@ func (v *view) configure(c *driver.InputConfig) {
 	apple.Release(font)
 	f.Send(selSetSecure, c.Masked && !c.Multiline)
 	f.Send(selSetKeyboardType, keyboards[c.KeyboardType])
-	f.Send(sel("setReturnKeyType:"), returnKeys[c.ReturnKey])
+	if key := returnKeys[c.ReturnKey]; objc.Send[int](f, sel("returnKeyType")) != key {
+		f.Send(sel("setReturnKeyType:"), key)
+		if objc.Send[bool](f, sel("isFirstResponder")) {
+			f.Send(sel("reloadInputViews"))
+		}
+	}
 	f.Send(sel("setAutocapitalizationType:"), capitalizations[c.AutoCapitalize])
 	correction := 0 // default
 	if c.NoAutoCorrect {

@@ -804,9 +804,13 @@ final class InputField extends EditText {
             case 3: ime = EditorInfo.IME_ACTION_NEXT; break;
             case 4: ime = EditorInfo.IME_ACTION_SEARCH; break;
             case 5: ime = EditorInfo.IME_ACTION_SEND; break;
-            default: ime = multiline && submit == NEWLINE ? EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE;
+            // Editors forward Return through a single-line field that keeps focus.
+            default: ime = submit == BLUR_AND_SUBMIT ? EditorInfo.IME_ACTION_DONE : EditorInfo.IME_ACTION_NONE;
         }
-        if (getImeOptions() != ime) setImeOptions(ime);
+        if (getImeOptions() != ime) {
+            setImeOptions(ime);
+            restart = true;
+        }
         applyMaxLength(maxLength, lineModeChanged);
         this.readonly = readonly;
         this.disabled = disabled;
