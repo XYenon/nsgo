@@ -55,6 +55,7 @@ public final class InputEditsCheck {
                 @Override public void paste(String text, String data) { events.add("paste:" + text); }
                 @Override public void scroll(float x, float y, float maxY) {}
                 @Override public void editAction(int action) {}
+                @Override public void editCustomAction(String name) {}
                 @Override public void contextMenu(float x, float y, int edits) {}
             });
             field.requestFocus();
