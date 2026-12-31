@@ -571,6 +571,26 @@ func TestEnvironmentReportsMinimized(t *testing.T) {
 	}
 }
 
+func TestEnvironmentReportsReduceTransparency(t *testing.T) {
+	var states []bool
+	env := core.Environment{ReduceTransparency: true}
+	app := Start(t, func(cx *core.Scope) core.Node {
+		cx.Effect(func() { states = append(states, cx.Env().ReduceTransparency()) })
+		return core.View{}
+	}, Environment(env))
+
+	env.IncreaseContrast, env.ReduceMotion = true, true
+	app.SetEnvironment(env)
+	env.ReduceTransparency = false
+	app.SetEnvironment(env)
+	app.SetEnvironment(env)
+	env.ReduceTransparency = true
+	app.SetEnvironment(env)
+	if !slices.Equal(states, []bool{true, false, true}) {
+		t.Fatalf("reduce transparency states %v", states)
+	}
+}
+
 func TestEnvironmentReportsPowerChangesIndependently(t *testing.T) {
 	var thermal []core.ThermalState
 	var lowPower []core.LowPowerMode

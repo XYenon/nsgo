@@ -72,6 +72,8 @@ type Environment struct {
 	// asks; 0 means 1.
 	FontScale    float32
 	ReduceMotion bool
+	// ReduceTransparency says the user asked the system for less transparency.
+	ReduceTransparency bool
 	// IncreaseContrast says the user asked the system for stronger contrast.
 	IncreaseContrast bool
 	ScreenReader     bool
@@ -732,6 +734,7 @@ func (e Environment) Equal(other Environment) bool {
 		sameDynamicColors(e.DynamicColors, other.DynamicColors) &&
 		e.FontScale == other.FontScale &&
 		e.ReduceMotion == other.ReduceMotion &&
+		e.ReduceTransparency == other.ReduceTransparency &&
 		e.IncreaseContrast == other.IncreaseContrast &&
 		e.ScreenReader == other.ScreenReader &&
 		e.KeyboardCues == other.KeyboardCues && e.DoubleClickInterval == other.DoubleClickInterval &&

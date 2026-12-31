@@ -483,6 +483,7 @@ var (
 
 	uiApplicationMain                           func(argc int, argv unsafe.Pointer, principal, delegate uintptr) int
 	uiReduceMotion, uiVoiceOver, uiDarkerColors func() bool
+	uiReduceTransparency                        func() bool
 	uiClosedCaptioning, uiMonoAudio             func() bool
 	uiDifferentiateWithoutColor, uiSwitchCtrl   func() bool
 	uiAccessibilityPost                         func(notification uint32, argument objc.ID)
@@ -499,6 +500,7 @@ func loadUIKit() {
 	}
 	purego.RegisterLibFunc(&uiApplicationMain, uikit, "UIApplicationMain")
 	purego.RegisterLibFunc(&uiReduceMotion, uikit, "UIAccessibilityIsReduceMotionEnabled")
+	purego.RegisterLibFunc(&uiReduceTransparency, uikit, "UIAccessibilityIsReduceTransparencyEnabled")
 	purego.RegisterLibFunc(&uiVoiceOver, uikit, "UIAccessibilityIsVoiceOverRunning")
 	purego.RegisterLibFunc(&uiDarkerColors, uikit, "UIAccessibilityDarkerSystemColorsEnabled")
 	purego.RegisterLibFunc(&uiClosedCaptioning, uikit, "UIAccessibilityIsClosedCaptioningEnabled")
@@ -1431,6 +1433,7 @@ func (s *surface) buildEnvironment(lazy bool) driver.Environment {
 		AccentColor:               tintAccent(s.native, traits),
 		FontScale:                 float32(objc.Send[float64](body, sel("pointSize")) / 17),
 		ReduceMotion:              uiReduceMotion(),
+		ReduceTransparency:        uiReduceTransparency(),
 		IncreaseContrast:          uiDarkerColors(),
 		ScreenReader:              uiVoiceOver(),
 		Captions:                  uiClosedCaptioning() || apple.CaptionsEnabled(),
@@ -1575,6 +1578,7 @@ func (s *surface) observe() {
 	on := func(name objc.ID, fn func(objc.ID)) { s.stops = append(s.stops, apple.Observe(center, name, fn)) }
 	for _, name := range []string{"UIContentSizeCategoryDidChangeNotification",
 		"UIAccessibilityReduceMotionStatusDidChangeNotification", "UIAccessibilityDarkerSystemColorsStatusDidChangeNotification",
+		"UIAccessibilityReduceTransparencyStatusDidChangeNotification",
 		"UIAccessibilityVoiceOverStatusDidChangeNotification", "UIAccessibilityClosedCaptioningStatusDidChangeNotification",
 		"UIAccessibilityMonoAudioStatusDidChangeNotification", "UIAccessibilityShouldDifferentiateWithoutColorDidChangeNotification",
 		"UIAccessibilitySwitchControlStatusDidChangeNotification", "UIScreenModeDidChangeNotification",

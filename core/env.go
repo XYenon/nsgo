@@ -35,7 +35,7 @@ type Env struct {
 	keyboardFloor                                  *Signal[Points]
 	keyboardDuration                               *Signal[time.Duration]
 	dark, reduce, reader                           *Signal[bool]
-	contrast                                       *Signal[bool]
+	reduceTransparency, contrast                   *Signal[bool]
 	captions, monoAudio, differentiateWithoutColor *Signal[bool]
 	dimFlashingLights, switchControl               *Signal[bool]
 	screenColor, speech                            *Signal[bool]
@@ -196,6 +196,7 @@ func newEnv(cx *Scope, app *Env) *Env {
 		keyboardDuration:          NewSignal(cx, 250*time.Millisecond),
 		dark:                      f(),
 		reduce:                    f(),
+		reduceTransparency:        f(),
 		contrast:                  f(),
 		systemRTL:                 f(),
 		reader:                    f(),
@@ -413,6 +414,7 @@ func (e *Env) set(v Environment) {
 	}
 	e.dynamic.Set(dynamic)
 	e.reduce.Set(v.ReduceMotion)
+	e.reduceTransparency.Set(v.ReduceTransparency)
 	e.contrast.Set(v.IncreaseContrast)
 	e.systemRTL.Set(v.RTL)
 	e.reader.Set(v.ScreenReader)
@@ -845,6 +847,9 @@ func (e *Env) SystemFontScale() float32 { return e.systemFontScale.Get() }
 
 // ReduceMotion reports whether the user asked for less motion.
 func (e *Env) ReduceMotion() bool { return e.reduce.Get() }
+
+// ReduceTransparency reports whether the user asked for less transparency.
+func (e *Env) ReduceTransparency() bool { return e.reduceTransparency.Get() }
 
 // IncreaseContrast reports whether the user asked the system for stronger contrast, such as macOS Increase Contrast or a Windows contrast theme.
 func (e *Env) IncreaseContrast() bool { return e.contrast.Get() }

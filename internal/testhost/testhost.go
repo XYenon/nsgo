@@ -451,7 +451,8 @@ func Pin(env driver.Environment, p EnvironmentPin) driver.Environment {
 	edge := driver.VerticalBarUnspecified
 	var orientation driver.Orientation
 	if pin := p.Full; pin != nil {
-		env.Dark, env.ReduceMotion, env.IncreaseContrast = pin.Dark, pin.ReduceMotion, pin.IncreaseContrast
+		env.Dark, env.ReduceMotion = pin.Dark, pin.ReduceMotion
+		env.ReduceTransparency, env.IncreaseContrast = pin.ReduceTransparency, pin.IncreaseContrast
 		env.AccentColor = pin.AccentColor
 		// The test's dynamic colors, none when it gives none, so the device's wallpaper reaches no test that pins its environment.
 		env.DynamicColors = pin.DynamicColors

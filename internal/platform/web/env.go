@@ -15,9 +15,10 @@ import (
 // watch is what the page's environment is read from. The page cannot
 // tell whether a screen reader runs, so ScreenReader stays false.
 type watch struct {
-	dark, reduce, contrast, desktop, pointerFine, pointerCoarse js.Value // media query lists
-	resolution                                                  js.Value // matches ratio only
-	ratio                                                       float64
+	dark, reduce, reduceTransparency, contrast js.Value // media query lists
+	desktop, pointerFine, pointerCoarse        js.Value
+	resolution                                 js.Value // matches ratio only
+	ratio                                      float64
 	// probe is padded by the safe area and as wide as the root font size.
 	probe            js.Value
 	probeObserver    js.Value
@@ -63,6 +64,7 @@ func (s *surface) watchStart(page bool) {
 	w := &s.watch
 	w.dark = g.Call("matchMedia", "(prefers-color-scheme: dark)")
 	w.reduce = g.Call("matchMedia", "(prefers-reduced-motion: reduce)")
+	w.reduceTransparency = g.Call("matchMedia", "(prefers-reduced-transparency: reduce)")
 	w.contrast = g.Call("matchMedia", "(prefers-contrast: more), (forced-colors: active)")
 	w.desktop = g.Call("matchMedia", "(hover: hover) and (pointer: fine) and (min-width: 600px)")
 	w.pointerFine = g.Call("matchMedia", "(pointer: fine)")
@@ -91,7 +93,7 @@ func (s *surface) watchChanges() {
 		s.updateEnv()
 		return nil
 	})
-	for _, q := range []js.Value{w.dark, w.reduce, w.contrast, w.desktop, w.pointerFine, w.pointerCoarse} {
+	for _, q := range []js.Value{w.dark, w.reduce, w.reduceTransparency, w.contrast, w.desktop, w.pointerFine, w.pointerCoarse} {
 		if q.Truthy() && q.Get("addEventListener").Type() == js.TypeFunction {
 			q.Call("addEventListener", "change", w.changed)
 		}
@@ -192,7 +194,7 @@ func (s *surface) watchClose() {
 		w.probeObserver = js.Undefined()
 	}
 	if !w.changed.IsUndefined() {
-		for _, q := range []js.Value{w.dark, w.reduce, w.contrast, w.desktop, w.pointerFine, w.pointerCoarse, w.resolution} {
+		for _, q := range []js.Value{w.dark, w.reduce, w.reduceTransparency, w.contrast, w.desktop, w.pointerFine, w.pointerCoarse, w.resolution} {
 			if q.Truthy() && q.Get("removeEventListener").Type() == js.TypeFunction {
 				q.Call("removeEventListener", "change", w.changed)
 			}
@@ -202,6 +204,7 @@ func (s *surface) watchClose() {
 	}
 	w.dark = js.Undefined()
 	w.reduce = js.Undefined()
+	w.reduceTransparency = js.Undefined()
 	w.contrast = js.Undefined()
 	w.desktop = js.Undefined()
 	w.pointerFine = js.Undefined()
@@ -484,6 +487,7 @@ func (s *surface) environment() driver.Environment {
 		},
 		Dark:                    w.dark.Get("matches").Bool(),
 		ReduceMotion:            w.reduce.Get("matches").Bool(),
+		ReduceTransparency:      w.reduceTransparency.Get("matches").Bool(),
 		IncreaseContrast:        w.contrast.Get("matches").Bool(),
 		FontScale:               float32(length("width") / 16),
 		PixelRatio:              float32(g.Get("devicePixelRatio").Float()),
