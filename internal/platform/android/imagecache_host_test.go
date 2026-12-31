@@ -19,9 +19,12 @@ func TestImageCacheWireEncodingAndLimit(t *testing.T) {
 		Items: []driver.MountItem{driver.NewImageItem(1, &cfg)},
 	}
 
+	encodeImage := func(w *writer, cache bool) {
+		encodeBatchWithImageCache(w, batch, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, cache, nil, "", []uint32{1}, nil, nil, nil)
+	}
 	var legacy, modern writer
-	encodeBatchWithImageCache(&legacy, batch, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, nil, "", []uint32{1}, nil, nil, nil)
-	encodeBatchWithImageCache(&modern, batch, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, true, nil, "", []uint32{1}, nil, nil, nil)
+	encodeImage(&legacy, false)
+	encodeImage(&modern, true)
 
 	wantKey := imageCacheKey(cfg.Source)
 	if wantKey == "" {
