@@ -137,17 +137,13 @@ func (g *linuxPWGraph) eligible(id uint32) bool {
 	if id == g.capture || n.class != "Stream/Output/Audio" {
 		return false
 	}
-	c := g.clients[n.client]
-	known := false
-	for _, pid := range [...]string{n.pids.app, n.pids.sec, c.app, c.sec} {
-		if pid == g.self {
-			return false
-		}
-		if v := linuxPWID(pid); v != pwAny && v != 0 {
-			known = true
-		}
+	// pipewire-pulse owns the connection, so its security PID alone cannot
+	// identify the application. Wait for the client's full properties.
+	client := g.clients[n.client]
+	if pid := linuxPWID(client.app); pid == pwAny || pid == 0 {
+		return false
 	}
-	return known
+	return n.pids.app != g.self && n.pids.sec != g.self && client.app != g.self && client.sec != g.self
 }
 
 func (p linuxPWPort) routesTo(input string) bool {
@@ -200,6 +196,28 @@ type linuxPWRegistryEvents struct {
 	_              uint32
 	global, remove uintptr
 }
+type linuxPWClientEvents struct {
+	_                 structs.HostLayout
+	version           uint32
+	info, permissions uintptr
+}
+type linuxPWClientInfo struct {
+	_          structs.HostLayout
+	id         uint32
+	changeMask uint64
+	props      *linuxPWDict
+}
+type linuxPWClientWatch struct {
+	proxy uintptr
+	hook  linuxPWHook
+	pin   runtime.Pinner
+}
+
+func (watch *linuxPWClientWatch) close() {
+	linuxPW.proxyDestroy(watch.proxy)
+	watch.pin.Unpin()
+}
+
 type linuxPWStreamEvents struct {
 	_                                                                                   structs.HostLayout
 	version                                                                             uint32
@@ -245,6 +263,7 @@ var linuxPW struct {
 	once                           sync.Once
 	ok                             bool
 	global, remove, state, process uintptr
+	clientEvents                   linuxPWClientEvents
 	init                           func(uintptr, uintptr)
 	threadLoopNew                  func(string, uintptr) uintptr
 	threadLoopGetLoop              func(uintptr) uintptr
@@ -260,6 +279,8 @@ var linuxPW struct {
 	coreCreateObject               func(uintptr, string, string, uint32, uintptr, uintptr) uintptr
 	coreDisconnect                 func(uintptr) int32
 	registryAddListener            func(uintptr, *linuxPWHook, *linuxPWRegistryEvents, uintptr) int32
+	registryBind                   func(uintptr, uint32, string, uint32, uintptr) uintptr
+	clientAddListener              func(uintptr, *linuxPWHook, *linuxPWClientEvents, uintptr) int32
 	proxyDestroy                   func(uintptr)
 	propertiesNewString            func(string) uintptr
 	propertiesSet                  func(uintptr, string, string) int32
@@ -302,6 +323,8 @@ func loadLinuxPipeWire() bool {
 			"pw_core_create_object":    &p.coreCreateObject,
 			"pw_core_disconnect":       &p.coreDisconnect,
 			"pw_registry_add_listener": &p.registryAddListener,
+			"pw_registry_bind":         &p.registryBind,
+			"pw_client_add_listener":   &p.clientAddListener,
 			"pw_proxy_destroy":         &p.proxyDestroy,
 			"pw_properties_new_string": &p.propertiesNewString,
 			"pw_properties_set":        &p.propertiesSet,
@@ -319,6 +342,7 @@ func loadLinuxPipeWire() bool {
 			return
 		}
 		p.global = purego.NewCallback(linuxPWGlobal)
+		p.clientEvents.info = purego.NewCallback(linuxPWClientChanged)
 		p.remove = purego.NewCallback(linuxPWRemove)
 		p.state = purego.NewCallback(linuxPWState)
 		p.process = purego.NewCallback(linuxPWProcess)
@@ -335,6 +359,7 @@ type linuxPWSession struct {
 	id, loop, context, core, registry, stream uintptr
 	started                                   bool
 	graph                                     *linuxPWGraph
+	clients                                   map[uint32]*linuxPWClientWatch
 	pin                                       runtime.Pinner
 	frames                                    chan AudioFrame
 	failed                                    chan struct{}
@@ -347,27 +372,56 @@ func linuxPWLookup(id uintptr) *linuxPWSession {
 	return s
 }
 
-func linuxPWGlobal(data uintptr, id, _ uint32, typ uintptr, _ uint32, dict *linuxPWDict) {
-	s := linuxPWLookup(data)
-	if s == nil || dict == nil {
-		return
-	}
-	kind := linuxGoStr(typ)
-	if kind != pwClient && kind != pwNode && kind != pwPort {
-		return
-	}
+func (dict *linuxPWDict) properties() map[string]string {
 	props := make(map[string]string)
-	if dict.items != nil && dict.count > 0 {
+	if dict != nil && dict.items != nil {
 		for _, item := range unsafe.Slice(dict.items, dict.count) {
 			props[linuxGoStr(item.key)] = linuxGoStr(item.value)
 		}
 	}
-	s.graph.add(id, kind, props)
-	s.graph.reconcile(s.link, linuxPW.proxyDestroy)
+	return props
+}
+
+func linuxPWGlobal(data uintptr, id, _ uint32, typ uintptr, version uint32, dict *linuxPWDict) {
+	session := linuxPWLookup(data)
+	if session == nil {
+		return
+	}
+	switch kind := linuxGoStr(typ); kind {
+	case pwClient:
+		// Registry globals omit application.process.id on common Pulse bridges.
+		const clientVersion = 3
+		proxy := linuxPW.registryBind(session.registry, id, pwClient, min(version, clientVersion), 0)
+		if proxy == 0 {
+			return
+		}
+		watch := &linuxPWClientWatch{proxy: proxy}
+		watch.pin.Pin(&watch.hook)
+		if linuxPW.clientAddListener(proxy, &watch.hook, &linuxPW.clientEvents, data) < 0 {
+			watch.close()
+			return
+		}
+		session.clients[id] = watch
+	case pwNode, pwPort:
+		session.graph.add(id, kind, dict.properties())
+		session.graph.reconcile(session.link, linuxPW.proxyDestroy)
+	}
+}
+
+func linuxPWClientChanged(data uintptr, info *linuxPWClientInfo) {
+	const propertiesChanged = 1
+	if session := linuxPWLookup(data); session != nil && info != nil && info.changeMask&propertiesChanged != 0 {
+		session.graph.add(info.id, pwClient, info.props.properties())
+		session.graph.reconcile(session.link, linuxPW.proxyDestroy)
+	}
 }
 
 func linuxPWRemove(data uintptr, id uint32) {
 	if s := linuxPWLookup(data); s != nil {
+		if watch := s.clients[id]; watch != nil {
+			watch.close()
+			delete(s.clients, id)
+		}
 		s.graph.remove(id)
 		s.graph.reconcile(s.link, linuxPW.proxyDestroy)
 	}
@@ -470,6 +524,7 @@ func (s *linuxPWSession) start(excludeSelf bool) bool {
 	props := "media.type=Audio media.category=Capture media.role=Screen node.name=" + name
 	flags := uint32(pwAutoConnect | pwMapBuffers)
 	if excludeSelf {
+		s.clients = make(map[uint32]*linuxPWClientWatch)
 		s.graph = newLinuxPWGraph(strconv.Itoa(os.Getpid()))
 		s.registry = p.coreGetRegistry(s.core, 3, 0)
 		if s.registry == 0 {
@@ -528,6 +583,9 @@ func (s *linuxPWSession) close() {
 	if s.stream != 0 {
 		p.streamDisconnect(s.stream)
 		p.streamDestroy(s.stream)
+	}
+	for _, watch := range s.clients {
+		watch.close()
 	}
 	if s.registry != 0 {
 		p.proxyDestroy(s.registry)

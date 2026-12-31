@@ -31,8 +31,10 @@ func TestLinuxPWEligibility(t *testing.T) {
 		{"client sec", "51", "52", "53", "42", false},
 		{"unknown", "", "", "", "", false},
 		{"invalid", "bad", "0", "", "", false},
-		{"client only", "", "", "", "53", true},
-		{"node only", "51", "", "", "", true},
+		{"proxy PID only", "", "", "", "53", false},
+		{"external via proxy", "", "", "51", "53", true},
+		{"self via proxy", "", "", "42", "53", false},
+		{"pending client", "51", "", "", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := newLinuxPWGraph("42")
@@ -106,6 +108,10 @@ func TestLinuxPWReconcile(t *testing.T) {
 	check(0)
 	g.remove(30)
 	g.add(30, pwClient, map[string]string{"pipewire.sec.pid": "99"})
+	check(0)
+	g.add(30, pwClient, map[string]string{"pipewire.sec.pid": "99", "application.process.id": "42"})
+	check(0)
+	g.add(30, pwClient, map[string]string{"pipewire.sec.pid": "99", "application.process.id": "51"})
 	check(2)
 	g.remove(11)
 	check(1)
