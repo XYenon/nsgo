@@ -933,7 +933,11 @@ func (t *Tree) syncFramesWalk(n *node, ancestorMoved bool) {
 			f = t.laidFollower(c, f)
 		}
 		originMoved := f.Origin != c.frame.Origin
-		t.setFrame(c, f)
+		// With an app scrollbar, contentBottom reads child frames to exclude
+		// the bar host. They can change even when layout's overflow stays put.
+		if t.setFrame(c, f) && n.scroll != nil && n.scroll.barHost != nil && c != n.scroll.barHost && !n.dirty {
+			t.markContent(n)
+		}
 		if len(c.children) == 0 && c.contentBox == nil {
 			if c.text != nil || c.input != nil || c.scroll != nil {
 				t.syncContent(c)
@@ -1061,7 +1065,6 @@ func (n *node) centeredZoomContent(l *layout.Layout) Size {
 		Height: axis(first.Y, end.Y, l.Border.Top+l.Padding.Top, l.Padding.Bottom+l.Border.Bottom, l.Size.Height),
 	}
 }
-
 
 // contentBox is the box inside a layout's padding and border.
 func contentBox(l *layout.Layout) Bounds {

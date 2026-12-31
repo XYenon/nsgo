@@ -2,6 +2,29 @@ package core
 
 import "testing"
 
+func TestContentInsetTracksResizedChildWithScrollbar(t *testing.T) {
+	var height *Signal[Points]
+	h := newHost(t, Size{Width: 100, Height: 100}, func(cx *Scope) Node {
+		height = NewSignal(cx, Points(80))
+		return Scroll{TestID: "scroll", Bar: fillTestBar{}, Style: Style{Height: Pt(100)},
+			Behavior: ScrollBehavior{ContentInset: Edges{Top: 30}}, Children: []Node{
+				View{StyleFunc: func() Style { return Style{Height: Pt(height.Get())} }},
+			}}
+	})
+	h.commit()
+	sc := h.find("scroll").scroll
+	if got := sc.sentFitted.Height; got != 80 {
+		t.Fatalf("initial content height = %v, want 80", got)
+	}
+	for _, want := range []Points{90, 75, 40} {
+		height.Set(want)
+		h.commit()
+		if got := sc.sentFitted.Height; got != max(want, 70) {
+			t.Fatalf("child height %v: sent %v, want %v", want, got, max(want, 70))
+		}
+	}
+}
+
 // Content that does not fit above a scroll view's bottom inset scrolls until its padding and border end there, with the platform's bar or the app's.
 func TestContentInsetKeepsTheEndBorderClear(t *testing.T) {
 	for _, tc := range []struct {
