@@ -6,6 +6,26 @@ import (
 	"github.com/nsgo-dev/nsgo/internal/driver"
 )
 
+// Keep the unscaled AppKit metrics across layout passes: the next pass
+// may see the frames we set, or the ones the system laid out again.
+type trafficLightMetrics struct {
+	width, height, step float64
+}
+
+func (native trafficLightMetrics) layout(controls driver.WindowControls) trafficLightMetrics {
+	gap := native.step - native.width
+	if controls.TrafficLightGap > 0 {
+		gap = float64(controls.TrafficLightGap)
+	}
+	size := native
+	if controls.TrafficLightSize > 0 && native.width > 0 {
+		size.width = float64(controls.TrafficLightSize)
+		size.height = native.height * size.width / native.width
+	}
+	size.step = size.width + gap
+	return size
+}
+
 // CoreGraphics window levels relevant to overlay placement (#6048).
 const (
 	cgDockWindowLevel     = 20

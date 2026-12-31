@@ -249,6 +249,56 @@ func TestTestHostWindowExcludedFromCaptureKeepsSharing(t *testing.T) {
 	})
 }
 
+func TestTrafficLightsResizeAndRestore(t *testing.T) {
+	onMain(func() {
+		loadAppKit()
+		window := newTestNSWindow()
+		defer window.Send(selRelease)
+		window.Send(sel("setStyleMask:"), uint(styleTitled|styleClosable|styleMiniaturizable|styleResizable|maskFullSize))
+		window.Send(sel("layoutIfNeeded"))
+		s := &surface{window: window}
+		s.titleBar, s.titleHeight = driver.TitleBarHidden, 48
+		button := func(i int) objc.ID { return window.Send(selStandardButton, i) }
+		frame := func(i int) apple.CGRect { return objc.Send[apple.CGRect](button(i), sel("frame")) }
+		native := frame(0).Size
+		step := frame(1).Origin.X - frame(0).Origin.X
+		if native.Width <= 0 || step <= 0 {
+			t.Fatalf("missing native traffic lights: size %+v, step %v", native, step)
+		}
+		compact := driver.WindowControls{TrafficLights: driver.Point{X: 6}, TrafficLightSize: 12, TrafficLightGap: 6}
+		s.controls = compact
+		for range 2 {
+			window.Send(sel("layoutIfNeeded"))
+			s.layoutTrafficLights()
+			for i := range 3 {
+				f := frame(i)
+				if f.Origin.X != 6+18*float64(i) || f.Size.Width != 12 || objc.Send[apple.CGRect](button(i), selBounds).Size != native {
+					t.Fatalf("button %d: frame %+v, bounds %+v, native size %+v", i, f, objc.Send[apple.CGRect](button(i), selBounds), native)
+				}
+				center := apple.CGPoint{X: f.Origin.X + f.Size.Width/2, Y: f.Origin.Y + f.Size.Height/2}
+				if button(i).Send(sel("hitTest:"), center) == 0 {
+					t.Errorf("button %d misses its center", i)
+				}
+			}
+			if got := s.titleBarArea().Left; got != 62 {
+				t.Errorf("title bar reserves %v, want 62", got)
+			}
+		}
+		s.controls = driver.WindowControls{}
+		s.layoutTrafficLights()
+		if frame(0).Size != native || frame(1).Origin.X-frame(0).Origin.X != step {
+			t.Errorf("clearing controls did not restore size %+v and step %v: %+v, %+v", native, step, frame(0), frame(1))
+		}
+		s.controls = compact
+		s.layoutTrafficLights()
+		s.titleBar = driver.TitleBarDefault
+		s.layoutTrafficLights()
+		if frame(0).Size != native || objc.Send[apple.CGRect](button(0), selBounds).Size != native {
+			t.Errorf("system title bar kept scaled button: %+v", frame(0))
+		}
+	})
+}
+
 // The default title bar blends with the content: given the color along its top, the window's background takes it and the bar turns transparent over it, the content staying below the bar with the title shown, and the bar reads in the appearance of that color. Without a color, with TitleBarSystem or behind a material, the bar is AppKit's opaque one over its window color (#2852).
 func TestDefaultTitleBarBlends(t *testing.T) {
 	onMain(func() {

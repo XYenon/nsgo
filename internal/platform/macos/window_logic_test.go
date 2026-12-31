@@ -7,6 +7,25 @@ import (
 	"github.com/nsgo-dev/nsgo/internal/driver"
 )
 
+func TestTrafficLightMetrics(t *testing.T) {
+	for _, step := range []float64{20, 23} {
+		native := trafficLightMetrics{width: 14, height: 14, step: step}
+		for _, test := range []struct {
+			controls driver.WindowControls
+			want     trafficLightMetrics
+		}{
+			{driver.WindowControls{TrafficLightSize: 12, TrafficLightGap: 6}, trafficLightMetrics{12, 12, 18}},
+			{driver.WindowControls{TrafficLightSize: 12}, trafficLightMetrics{12, 12, step - 2}},
+			{driver.WindowControls{TrafficLightGap: 3}, trafficLightMetrics{14, 14, 17}},
+			{driver.WindowControls{}, native},
+		} {
+			if got := native.layout(test.controls); got != test.want {
+				t.Errorf("native %+v, controls %+v: got %+v, want %+v", native, test.controls, got, test.want)
+			}
+		}
+	}
+}
+
 func TestOverlayAreaRect(t *testing.T) {
 	frame := rectBox{0, 0, 1512, 982}
 	visible := rectBox{0, 70, 1512, 888}

@@ -148,6 +148,7 @@ func TitleBar(cx *core.Scope) core.Edges { return cx.Env().TitleBar() }
 //
 //	desktop.SetWindowControls(cx, desktop.WindowControls{TrafficLights: core.Point{X: 20, Y: 18}})
 //
+// TrafficLightSize and TrafficLightGap resize and space the macOS buttons.
 // Offset moves them from there, as a transition does each frame. TitleBar
 // follows where they are. The zero WindowControls restores the
 // platform's.

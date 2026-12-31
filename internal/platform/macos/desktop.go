@@ -28,7 +28,8 @@ type chrome struct {
 	controls   driver.WindowControls
 	// placed is set while the traffic lights are where layoutTrafficLights
 	// put them rather than where AppKit does.
-	placed bool
+	placed       bool
+	nativeLights trafficLightMetrics
 	// constraints are the app's limits on the window.
 	constraints driver.WindowConstraints
 	// level and workspaces are where the app put the window (setLevel, setWorkspaces), which applySpaces reads with constraints.
@@ -438,13 +439,17 @@ func (s *surface) applyTitleBarLook() {
 func (s *surface) layoutTrafficLights() {
 	w := s.window
 	at := s.controls.TrafficLights
+	custom := s.controls.TrafficLightSize > 0 || s.controls.TrafficLightGap > 0
 	// An embedding host's toolbar lays the title bar out itself.
-	if w == 0 || s.titleBar != driver.TitleBarHidden || s.titleHeight <= 0 && at == (driver.Point{}) && s.controls.Offset == (driver.Point{}) ||
+	if w == 0 || s.titleBar != driver.TitleBarHidden || s.titleHeight <= 0 && !custom && at == (driver.Point{}) && s.controls.Offset == (driver.Point{}) ||
 		w.Send(sel("toolbar")) != 0 {
 		s.restoreTrafficLights()
 		return
 	}
 	if objc.Send[uint](w, selStyleMask)&maskFullScreen != 0 {
+		if s.nativeLights.width > 0 {
+			s.restoreTrafficLights()
+		}
 		return
 	}
 	close := w.Send(selStandardButton, 0)
@@ -456,7 +461,16 @@ func (s *surface) layoutTrafficLights() {
 	if container == 0 {
 		return
 	}
-	button := objc.Send[apple.CGRect](close, sel("frame"))
+	native := s.nativeLights
+	if native.width == 0 {
+		button := objc.Send[apple.CGRect](close, sel("frame"))
+		mini := w.Send(selStandardButton, 1)
+		native = trafficLightMetrics{
+			width: button.Size.Width, height: button.Size.Height,
+			step: objc.Send[apple.CGRect](mini, sel("frame")).Origin.X - button.Origin.X,
+		}
+	}
+	size := native.layout(s.controls)
 	height := float64(s.barHeight())
 	frame := objc.Send[apple.CGRect](container, sel("frame"))
 	if y := objc.Send[apple.CGRect](w, sel("frame")).Size.Height - height; frame.Size.Height != height || frame.Origin.Y != y {
@@ -468,23 +482,45 @@ func (s *surface) layoutTrafficLights() {
 		left = trafficLightsLeft
 	}
 	if top <= 0 {
-		top = max((height-button.Size.Height)/2, 0)
+		top = max((height-size.height)/2, 0)
 	}
 	left += float64(s.controls.Offset.X)
 	top += float64(s.controls.Offset.Y)
 	if !objc.Send[bool](bar, sel("isFlipped")) {
-		top = objc.Send[apple.CGRect](bar, selBounds).Size.Height - top - button.Size.Height
+		top = objc.Send[apple.CGRect](bar, selBounds).Size.Height - top - size.height
 	}
-	mini := w.Send(selStandardButton, 1)
-	gap := objc.Send[apple.CGRect](mini, sel("frame")).Origin.X - button.Origin.X
 	for i := range 3 {
 		b := w.Send(selStandardButton, i)
-		origin := apple.CGPoint{X: left + float64(i)*gap, Y: top}
-		if b != 0 && objc.Send[apple.CGRect](b, sel("frame")).Origin != origin {
+		if b == 0 {
+			continue
+		}
+		origin := apple.CGPoint{X: left + float64(i)*size.step, Y: top}
+		if custom || s.nativeLights.width > 0 {
+			setTrafficLightSize(b, size, native)
+		}
+		if objc.Send[apple.CGRect](b, sel("frame")).Origin != origin {
 			b.Send(selSetFrameOrigin, origin)
 		}
 	}
+	if custom {
+		s.nativeLights = native
+	} else {
+		s.nativeLights = trafficLightMetrics{}
+	}
 	s.placed = true
+}
+
+// Keep the native drawing coordinates so the circle and its hover glyph
+// scale together instead of clipping the cell in a smaller frame.
+func setTrafficLightSize(button objc.ID, size, native trafficLightMetrics) {
+	frame := apple.CGSize{Width: size.width, Height: size.height}
+	bounds := apple.CGSize{Width: native.width, Height: native.height}
+	if objc.Send[apple.CGRect](button, sel("frame")).Size == frame && objc.Send[apple.CGRect](button, selBounds).Size == bounds {
+		return
+	}
+	button.Send(selSetFrameSize, frame)
+	button.Send(sel("setBoundsSize:"), bounds)
+	button.Send(selSetNeedsDisplay, true)
 }
 
 // restoreTrafficLights gives the traffic lights back to AppKit after
@@ -496,8 +532,13 @@ func (s *surface) restoreTrafficLights() {
 		return
 	}
 	s.placed = false
+	native := s.nativeLights
+	s.nativeLights = trafficLightMetrics{}
 	for i := range 3 {
 		if b := s.window.Send(selStandardButton, i); b != 0 {
+			if native.width > 0 {
+				setTrafficLightSize(b, native, native)
+			}
 			hidden := objc.Send[bool](b, sel("isHidden"))
 			b.Send(sel("setHidden:"), !hidden)
 			b.Send(sel("setHidden:"), hidden)

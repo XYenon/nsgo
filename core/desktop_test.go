@@ -89,7 +89,7 @@ func TestWheelActivationMountsOnViewProps(t *testing.T) {
 }
 
 func TestWindowCommands(t *testing.T) {
-	lights := WindowControls{TrafficLights: Point{X: 20, Y: 18}}
+	lights := WindowControls{TrafficLights: Point{X: 20, Y: 18}, TrafficLightSize: 12, TrafficLightGap: 6}
 	h := newHost(t, Size{Width: 200, Height: 100}, func(cx *Scope) Node {
 		cx.SetTitleBar(TitleBarHidden, 40)
 		cx.SetWindowControls(lights)

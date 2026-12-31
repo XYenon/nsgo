@@ -465,6 +465,12 @@ type WindowControls struct {
 	// two after it. A zero X keeps them 16 points in, and a zero Y
 	// centers them in the title bar.
 	TrafficLights Point
+	// TrafficLightSize sets the width of each native macOS button in
+	// points, scaling its height to match. Zero keeps the system size.
+	TrafficLightSize Points
+	// TrafficLightGap sets the space between macOS buttons in points.
+	// Zero keeps the system gap.
+	TrafficLightGap Points
 	// Offset moves the traffic lights this far from where TrafficLights puts them, so they follow what moves beside them without the app knowing their size. On Windows and Linux it moves the caption buttons X in from each populated edge and Y down, keeping them Y above the bar's bottom too, so they stay in its middle: Windows 11's style fills that band. Negative lengths count as 0 there.
 	Offset Point
 }
