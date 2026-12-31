@@ -268,11 +268,30 @@ func TestTouchRoutingThroughPlainViews(t *testing.T) {
 // What the press of a view says as fingers land, move, hold and lift.
 func TestTouchRoutingPresses(t *testing.T) {
 	t.Run("press", func(t *testing.T) {
+		surface := testhost.Current().(*host).s
 		s := openTouchStage(t, func(cx *core.Scope, s *touchStage) []core.Node {
-			return []core.Node{core.View{Style: boxAt(20, 100, 100, 40), OnPress: s.press("press"), OnPressDown: s.press("down"), OnPressUp: s.press("up")}}
+			style := boxAt(20, 100, 100, 40)
+			style.Active = &core.Style{Background: core.RGB(0xe4e4e7)}
+			var release uint64
+			return []core.Node{core.View{
+				Style:       style,
+				OnPressDown: s.press("down"),
+				OnPressUp: func(core.PressEvent) {
+					release = surface.surfaceEngine().CommitSeq()
+					s.say("up")
+				},
+				OnPress: func(core.PressEvent) {
+					if surface.surfaceEngine().CommitSeq() != release {
+						s.say("committed between release and click")
+					}
+					s.say("press")
+				},
+			}}
 		})
 		s.tap(50, 120)
 		s.want("down", "up", "press")
+		s.drag(50, 120, 160, 0)
+		s.want("down", "up")
 	})
 	t.Run("scrolled away", func(t *testing.T) {
 		s := openTouchStage(t, func(cx *core.Scope, s *touchStage) []core.Node {

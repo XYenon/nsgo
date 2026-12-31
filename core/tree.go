@@ -4432,6 +4432,13 @@ func (n *node) disabledInTree() bool {
 
 // Dispatch handles a platform event.
 func (t *Tree) Dispatch(ev driver.Event) {
+	if ev.Kind == driver.EventPress && ev.Finished {
+		// Run both handlers before a commit can strip the pressed look from a newly selected view.
+		ev.Finished = false
+		up := ev
+		up.Kind, up.Index = driver.EventPressUp, 0
+		t.Dispatch(up)
+	}
 	if devtools.Available {
 		if f := t.follower; f != nil {
 			f.Event(ev)

@@ -448,6 +448,8 @@ final class Protocol {
     static final long FEAT_VIDEO_STREAM = 1L << 45;
     /** Reads a trailing cache key on ITEM_IMAGE, caches decoded static bitmaps in ImageCache, and reads EXT_IMAGE_CACHE_LIMIT (featImageCache in handshake.go). */
     static final long FEAT_IMAGE_CACHE = 1L << 46;
+    /** EVENT_PRESS with finished set includes EVENT_PRESS_UP (featPressRelease in handshake.go). */
+    static final long FEAT_PRESS_RELEASE = 1L << 47;
     static final long SUPPORTED_FEATURES = FEAT_EXTENDED_MESSAGES | FEAT_BULK_TRANSFER | FEAT_MULTI_SURFACE
             | FEAT_GENERATION_FENCING | FEAT_PROCESS_CHANNEL | FEAT_NATIVE_CHECKPOINT | FEAT_TEXT_BATCH | FEAT_CLIPBOARD
             | FEAT_APP_SHORTCUTS | FEAT_VIDEO_FRAMES | FEAT_INSERT_TEXT | FEAT_EDIT_COMMAND | FEAT_ASSET_PACKS
@@ -458,7 +460,7 @@ final class Protocol {
             | FEAT_AUDIO_MICROS | FEAT_TEXT_LOUPE | FEAT_COMPOSITION_DETAIL | FEAT_POPUP_ANCHOR
             | FEAT_LINE_BREAK | FEAT_LAYOUT_CONTINUE | FEAT_ITEM_MOTION | FEAT_MENU_ICONS | FEAT_SELECTION_DETAIL
             | FEAT_SELECTION_ACTIONS | FEAT_REMOVABLE_STORAGE | FEAT_SHOWN_TEXT | FEAT_SECURE_ALERT_INPUT | FEAT_IMAGE_SIZE
-            | FEAT_VIDEO_STREAM | FEAT_IMAGE_CACHE;
+            | FEAT_VIDEO_STREAM | FEAT_IMAGE_CACHE | FEAT_PRESS_RELEASE;
 
     /** Decoded Go reply to ENGINE_HANDSHAKE (EXT_ENGINE_HANDSHAKE payload after the sub-kind byte). */
     static final class HandshakeReply {

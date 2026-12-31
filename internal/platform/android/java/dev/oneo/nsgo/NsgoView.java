@@ -3984,9 +3984,38 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
 
     /** Sends a press event of kind about n, with where its touch went down. */
     private void pressed(Node n, int kind, int index) {
+        pressed(n, kind, index, false);
+    }
+
+    private void pressed(Node n, int kind, int index, boolean includesUp) {
         if (!n.has(kind)) return;
         event(kind, n.id, n.pressClicks, n.pressX, n.pressY, "", 0, 0, index, 0, 0, 0, 0, null, 0, 0, false, "",
-                false, n.pressPageX, n.pressPageY, n.pressMods);
+                includesUp, n.pressPageX, n.pressPageY, n.pressMods);
+    }
+
+    private boolean combinesRelease(Node n) {
+        return n.has(Protocol.EVENT_PRESS_UP) && n.has(Protocol.EVENT_PRESS)
+                && engine != null && engine.hasFeature(Protocol.FEAT_PRESS_RELEASE);
+    }
+
+    /** View posts performClick from onTouchEvent. Queue the release behind it so a rejected tap still lets go. */
+    private void releaseForClick(Node n, MotionEvent e) {
+        n.pendingUp = () -> {
+            n.pendingUp = null;
+            if (nodes.get(n.id) == n) pressed(n, Protocol.EVENT_PRESS_UP, 0);
+            pressDone(n);
+        };
+        n.view.onTouchEvent(e);
+        if (n.pendingUp != null) ui.post(n.pendingUp);
+    }
+
+    private void tap(Node n, int index) {
+        boolean combined = combinesRelease(n);
+        if (!combined) pressed(n, Protocol.EVENT_PRESS_UP, 0);
+        if (n.has(Protocol.EVENT_PRESS)) {
+            n.view.playSoundEffect(android.view.SoundEffectConstants.CLICK);
+            pressed(n, Protocol.EVENT_PRESS, index, combined);
+        }
     }
 
     /** The UTF-8 byte offset of the character a text view's press went down on, or 0 for other views. */
@@ -10371,7 +10400,12 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
         // went down.
         view.setOnClickListener(press ? v -> {
             // A press held as a long press of the node's own delay ends there.
-            if (!n.longFired) pressed(n, Protocol.EVENT_PRESS, pressedIndex(v));
+            boolean includesUp = n.pendingUp != null;
+            if (includesUp) {
+                ui.removeCallbacks(n.pendingUp);
+                n.pendingUp = null;
+            }
+            if (!n.longFired) pressed(n, Protocol.EVENT_PRESS, pressedIndex(v), includesUp);
             pressDone(n);
         } : null);
         // With a delay of its own the node times its long presses; the
@@ -10401,6 +10435,10 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                 return (e.getButtonState() & MotionEvent.BUTTON_SECONDARY) == 0;
             }
             if (action == MotionEvent.ACTION_DOWN) {
+                if (n.pendingUp != null) {
+                    ui.removeCallbacks(n.pendingUp);
+                    n.pendingUp.run();
+                }
                 pressedAt(n, e);
                 n.touching = true;
                 n.longFired = n.swallowed = false;
@@ -10430,15 +10468,18 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                 n.touching = false;
                 boolean timing = n.longTimer != null;
                 stopLongPress(n);
-                pressed(n, Protocol.EVENT_PRESS_UP, 0);
                 // The system's long press took the click, but the node's own
                 // had not come yet: the release is a press.
                 if (action == MotionEvent.ACTION_UP && n.swallowed && timing && !n.longFired) {
-                    if (n.has(Protocol.EVENT_PRESS)) v.playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    pressed(n, Protocol.EVENT_PRESS, pressedIndex(v));
+                    tap(n, pressedIndex(v));
                     pressDone(n);
-                } else if (action == MotionEvent.ACTION_CANCEL || n.longFired) {
-                    pressDone(n);
+                } else if (action == MotionEvent.ACTION_UP && !n.longFired && !n.swallowed
+                        && n.pressClicks != 0 && combinesRelease(n)) {
+                    releaseForClick(n, e);
+                    return true;
+                } else {
+                    pressed(n, Protocol.EVENT_PRESS_UP, 0);
+                    if (action == MotionEvent.ACTION_CANCEL || n.longFired) pressDone(n);
                 }
             }
             return false;
@@ -12751,11 +12792,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             boolean tap = !scrolled && !moved && !scrollPressLongFired;
             if (tap) {
                 if (!scrollPressInFired) pressed(target, Protocol.EVENT_PRESS_DOWN, 0);
-                pressed(target, Protocol.EVENT_PRESS_UP, 0);
-                if (target.has(Protocol.EVENT_PRESS)) {
-                    target.view.playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    pressed(target, Protocol.EVENT_PRESS, 0);
-                }
+                tap(target, 0);
             } else if (scrollPressInFired) {
                 pressed(target, Protocol.EVENT_PRESS_UP, 0);
             }
@@ -13131,7 +13168,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
         /** A touch is down; the long press it is timed for fired; where it went down, in pixels. */
         boolean touching, longFired, swallowed;
         float downX, downY;
-        Runnable longTimer;
+        Runnable longTimer, pendingUp;
         /** The frame shown, in points (x, y, width, height), or null before the first. */
         float[] frame;
         /**

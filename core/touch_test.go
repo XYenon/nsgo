@@ -549,6 +549,47 @@ func TestUnnamedDevicesSamplesTakeTheDefaultPressure(t *testing.T) {
 	}
 }
 
+func TestPressWithReleaseKeepsSelectionHighlighted(t *testing.T) {
+	var log []string
+	var up, click PressEvent
+	fill := RGB(0xe4e4e7)
+	h := newHost(t, Size{Width: 200, Height: 200}, func(cx *Scope) Node {
+		selected := NewSignal(cx, false)
+		return View{
+			TestID: "row",
+			StyleFunc: func() Style {
+				if selected.Get() {
+					return Style{Background: fill}
+				}
+				return Style{Background: RGB(0xffffff), Active: &Style{Background: fill}}
+			},
+			OnPressUp: func(e PressEvent) { log = append(log, "up"); up = e },
+			OnPress: func(e PressEvent) {
+				log = append(log, "press")
+				click = e
+				selected.Set(true)
+			},
+		}
+	})
+	h.commit()
+	row := h.find("row")
+	ev := driver.Event{Kind: driver.EventPressDown, ID: row.id, Pointer: driver.PointerTouch, Point: Point{X: 8, Y: 12}, Count: 2}
+	h.tree.Dispatch(ev)
+	h.commit()
+	if row.style.Background != fill {
+		t.Fatal("the press did not highlight the row")
+	}
+	ev.Kind, ev.Finished = driver.EventPress, true
+	h.tree.Dispatch(ev)
+	h.commit()
+	if !slices.Equal(log, []string{"up", "press"}) || up != click || up.Clicks != 2 || up.Position != ev.Point {
+		t.Fatalf("callbacks %v, up %+v, press %+v", log, up, click)
+	}
+	if row.states&statePressed != 0 || row.style.Background != fill {
+		t.Fatal("the selected row lost its highlight or stayed pressed")
+	}
+}
+
 func TestCancelPressResetsActiveAndDropsRelease(t *testing.T) {
 	var wrapperRef Ref
 	var log []string

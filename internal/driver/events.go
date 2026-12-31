@@ -11,6 +11,7 @@ type EventKind uint8
 // View-subscribable event kinds: each has its own bit (1 << k) in EventMask (1..63).
 const (
 	// EventPress is a completed press: tap, click or accessibility action.
+	// Finished includes the touch's EventPressUp in the same dispatch.
 	EventPress EventKind = iota + 1
 	// EventPressDown and EventPressUp bracket a press as it happens.
 	EventPressDown
