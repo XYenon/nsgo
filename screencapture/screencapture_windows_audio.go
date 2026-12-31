@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
 var (
@@ -98,7 +100,12 @@ type winPropVariantBlob struct {
 }
 
 func platformAudioSupported() bool {
-	return winWGCSupported()
+	return winWGCSupported() && winProcessLoopbackSupported()
+}
+
+func winProcessLoopbackSupported() bool {
+	const firstProcessLoopbackBuild = 20348
+	return windows.RtlGetVersion().BuildNumber >= firstProcessLoopbackBuild && procActivateAudioInterfaceAsync.Find() == nil
 }
 
 func startWinSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh <-chan struct{}) <-chan struct{} {
@@ -114,42 +121,38 @@ func startWinSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh <-ch
 		if !ensureWinMTA() {
 			return
 		}
-		started := false
 		if excludeSelf {
-			if c := openWinProcessLoopbackClient(stopCh); c != nil {
-				wf := winWaveFormatEx{
-					formatTag:      winWaveFormatIEEEFloat,
-					channels:       winAudioChannels,
-					samplesPerSec:  winAudioSampleRate,
-					avgBytesPerSec: winAudioSampleRate * winAudioChannels * 4,
-					blockAlign:     winAudioChannels * 4,
-					bitsPerSample:  32,
-				}
-				flags := uintptr(audclntStreamFlagsLoopback | audclntStreamFlagsEventCallback | audclntStreamFlagsAutoConvertPCM | audclntStreamFlagsSRCDefault)
-				started = runWinWASAPILoop(c, &wf, flags, onAudio, stopCh)
-				c.release()
-			}
-		}
-		if !started {
-			select {
-			case <-stopCh:
-				return
-			default:
-			}
-			c, fmtPtr := openWinDefaultLoopbackClient()
-			if c == nil || fmtPtr == nil {
+			// Endpoint loopback would feed the application's own playback back into the call.
+			client := openWinProcessLoopbackClient(stopCh)
+			if client == nil {
 				return
 			}
-			defer c.release()
-			defer procCoTaskMemFree.Call(uintptr(fmtPtr))
-			runWinWASAPILoop(c, (*winWaveFormatEx)(fmtPtr), audclntStreamFlagsLoopback|audclntStreamFlagsEventCallback, onAudio, stopCh)
+			defer client.release()
+			wf := winWaveFormatEx{
+				formatTag:      winWaveFormatIEEEFloat,
+				channels:       winAudioChannels,
+				samplesPerSec:  winAudioSampleRate,
+				avgBytesPerSec: winAudioSampleRate * winAudioChannels * 4,
+				blockAlign:     winAudioChannels * 4,
+				bitsPerSample:  32,
+			}
+			flags := uintptr(audclntStreamFlagsLoopback | audclntStreamFlagsEventCallback | audclntStreamFlagsAutoConvertPCM | audclntStreamFlagsSRCDefault)
+			runWinWASAPILoop(client, &wf, flags, onAudio, stopCh)
+			return
 		}
+		client, fmtPtr := openWinDefaultLoopbackClient()
+		if client == nil || fmtPtr == nil {
+			return
+		}
+		defer client.release()
+		defer procCoTaskMemFree.Call(uintptr(fmtPtr))
+		runWinWASAPILoop(client, (*winWaveFormatEx)(fmtPtr), audclntStreamFlagsLoopback|audclntStreamFlagsEventCallback, onAudio, stopCh)
 	}()
 	return done
 }
 
 func openWinProcessLoopbackClient(stopCh <-chan struct{}) *winCOM {
-	if err := procActivateAudioInterfaceAsync.Find(); err != nil {
+	if !winProcessLoopbackSupported() {
 		return nil
 	}
 	pid, _, _ := procGetCurrentProcessId.Call()
