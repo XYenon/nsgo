@@ -1249,7 +1249,10 @@ func (t *Tree) resolveNode(n *node, inherited textFields, inheritedPS *Scope, fo
 		// An icon paints in the text color it inherits.
 		in := n.icon
 		ts := t.scaled(inherited.textStyle())
-		in.fontSize = ts.Font.Size
+		if !in.documentSize && in.fontSize != ts.Font.Size {
+			in.fontSize = ts.Font.Size
+			t.markLayout(n)
+		}
 		if in.color.GetUntracked() != ts.Color {
 			t.within(n.owner, func() { in.color.Set(ts.Color) })
 		}

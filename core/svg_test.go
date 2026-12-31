@@ -12,6 +12,22 @@ import (
 	"github.com/nsgo-dev/nsgo/internal/driver"
 )
 
+func TestIconFollowsFontScaleInsideFixedButton(t *testing.T) {
+	s := MustParseSVG([]byte(`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>`))
+	h := newHost(t, Size{Width: 200, Height: 100}, func(cx *Scope) Node {
+		return View{Style: Style{Width: Pt(48), Height: Pt(48), AlignItems: AlignCenter, JustifyContent: JustifyCenter, FontSize: 18},
+			Children: []Node{Icon{SVG: s, TestID: "icon"}}}
+	})
+	for _, scale := range []float32{1, 2, 1} {
+		h.tree.SetEnvironment(Environment{FontScale: scale})
+		h.commit()
+		edge := Points(scale * 18)
+		if got := h.find("icon").frame.Size; got != (Size{Width: edge, Height: edge}) {
+			t.Fatalf("icon at scale %v: got %v, want a %v point square", scale, got, edge)
+		}
+	}
+}
+
 func TestIconInheritsColorAndSize(t *testing.T) {
 	s := MustParseSVG([]byte(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>`))
 	var tint *Signal[Color]
