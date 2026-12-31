@@ -2088,14 +2088,17 @@ func (v *rv) placeholder() core.Node {
 		return core.Text{Content: v.p.Placeholder, ContentFunc: v.p.PlaceholderFunc, MaxLines: 1, Class: v.p.Classes.Placeholder, PointerEvents: core.PointerEventsNone,
 			StyleFunc: func() core.Style {
 				v.geo.Get()
-				st := core.Style{Position: core.Absolute, PhysicalEdges: core.PhysicalEdges{Inset: core.SideLeft | core.SideRight}}
+				var b Rect2
 				if len(v.textblocks) > 0 {
-					if b, ok := v.boxOf(v.textblocks[0]); ok {
-						st.Left, st.Top = core.Pt(core.Points(b.X)), core.Pt(core.Points(b.Y))
-						if b.Width > 0 {
-							st.Width = core.Pt(core.Points(b.Width))
-						}
-					}
+					b, _ = v.boxOf(v.textblocks[0])
+				}
+				st := core.Style{
+					Position:      core.Absolute,
+					PhysicalEdges: core.PhysicalEdges{Inset: core.SideLeft | core.SideRight},
+					Left:          core.Pt(core.Points(b.X)),
+					Top:           core.Pt(core.Points(b.Y)),
+					Width:         core.Pt(core.Points(b.Width)),
+					Overflow:      core.Hidden,
 				}
 				return st.Merge(v.looks.Get().Placeholder)
 			}}

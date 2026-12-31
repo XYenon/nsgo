@@ -72,6 +72,26 @@ func TestEditorFuncSwapsSessionInPlaceAndRebindsShortcuts(t *testing.T) {
 	}
 }
 
+func TestPlaceholderFitsPaddedTextblock(t *testing.T) {
+	s := session(t, "")
+	const hint = "Write a message to the room"
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return richeditor.View{
+			Editor:      s,
+			Placeholder: hint,
+			Styles:      richeditor.Styles{Content: core.Style{Padding: core.All(4), LineHeight: 20}},
+		}
+	}, desktop(), nsgotest.Size(100, 80))
+	for _, width := range []core.Points{100, 8, 48} {
+		app.Resize(width, 80)
+		app.Settle()
+		p := app.FindMounted("text:" + hint)
+		if b := p.Bounds(); b.Size.Width != width-8 || b.Size.Height > 20 {
+			t.Errorf("%vpt: placeholder %+v", width, b)
+		}
+	}
+}
+
 func TestPlaceholderFuncAndReturnKeyType(t *testing.T) {
 	s := session(t, "")
 	var ph *core.Signal[string]
