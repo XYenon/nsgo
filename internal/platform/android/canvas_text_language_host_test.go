@@ -221,6 +221,7 @@ func TestSurfaceCanvasTextLanguageCapabilityUpdatesFromOverlayMessages(t *testin
 		pendingScenes: map[uint32]*overlay{},
 	}
 	s.extendedMessages.Store(true)
+	s.protocolFeatures.Store(supportedProtocolFeatures)
 
 	var attach writer
 	attach.u32(0)
@@ -230,6 +231,9 @@ func TestSurfaceCanvasTextLanguageCapabilityUpdatesFromOverlayMessages(t *testin
 	attach.u32(0)
 	writeEnv(&attach, capClipboardWriteResult|capAccessibilityCurrent|capTreeOrder|capCanvasTextLanguage)
 	s.surfaceReport(&reader{buf: attach.buf})
+	if !s.env.CanRenderDrawings {
+		t.Fatal("surfaceAttach lost the negotiated drawing player")
+	}
 	if !s.canvasTextLanguageCap.Load() {
 		t.Fatal("surfaceAttach with capCanvasTextLanguage left canvasTextLanguageCap = false")
 	}
@@ -241,7 +245,11 @@ func TestSurfaceCanvasTextLanguageCapabilityUpdatesFromOverlayMessages(t *testin
 	legacyAttach.floats(360, 640)
 	legacyAttach.u32(0)
 	writeEnv(&legacyAttach, capClipboardWriteResult|capAccessibilityCurrent|capTreeOrder)
+	s.protocolFeatures.Store(supportedProtocolFeatures &^ featRenderDrawing)
 	s.surfaceReport(&reader{buf: legacyAttach.buf})
+	if s.env.CanRenderDrawings {
+		t.Fatal("legacy surface still offers drawing playback")
+	}
 	if s.canvasTextLanguageCap.Load() {
 		t.Fatal("surfaceAttach without capCanvasTextLanguage left canvasTextLanguageCap = true")
 	}

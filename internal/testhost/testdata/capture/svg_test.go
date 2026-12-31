@@ -3,6 +3,7 @@ package capture_test
 import (
 	"image"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -104,9 +105,6 @@ func TestSVGIconsRenderAcrossTargets(t *testing.T) {
 	near("canvas currentColor half", cb.Origin.X+12, cb.Origin.Y+24, 0xf9, 0x73, 0x16, 12)
 	near("canvas fixed half", cb.Origin.X+36, cb.Origin.Y+24, 0x22, 0x44, 0xcc, 12)
 
-	if nsgotest.Target() == "android" {
-		return // It renders no drawings off the screen.
-	}
 	// Also verify Scope.RenderDrawing with DrawSVGIn works end-to-end.
 	done := make(chan image.Image, 1)
 	var renderErr error
@@ -119,7 +117,12 @@ func TestSVGIconsRenderAcrossTargets(t *testing.T) {
 		})
 	})
 	app.Settle()
-	rendered := <-done
+	var rendered image.Image
+	select {
+	case rendered = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("RenderDrawing(DrawSVGIn) timed out")
+	}
 	if renderErr != nil {
 		t.Fatalf("RenderDrawing(DrawSVGIn): %v", renderErr)
 	}

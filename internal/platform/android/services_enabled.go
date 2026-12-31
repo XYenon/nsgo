@@ -4,7 +4,9 @@ package android
 
 import (
 	"bytes"
+	"context"
 	"math"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/internal/driver"
 	"github.com/nsgo-dev/nsgo/internal/exif"
@@ -14,6 +16,7 @@ import (
 
 // Optional services linked only when core calls their enablers.
 var (
+	andRenderDrawing     driver.Service[func(*surface, uint32, uint32, *driver.RenderDrawingRequest)]
 	andImages            driver.Service[func(*surface, *treeView, *driver.MountBatch, *[]pixelFrame) ([]uint32, []imageLoad)]
 	andImageLoad         driver.Service[func(*surface, imageLoad)]
 	andImageSizes        driver.Service[func(*surface, uint32, driver.MountItem)]
@@ -53,6 +56,18 @@ func enableImageCacheOps() {
 	andImageKeep.Enable(imageload.Keep)
 	andImageRelease.Enable(imageload.Release)
 	andImageReleaseOwner.Enable(imageload.ReleaseOwner)
+}
+
+// EnableRenderDrawing implements driver.RenderDrawingEnabler.
+func (*surface) EnableRenderDrawing() {
+	andRenderDrawing.Enable(func(s *surface, id, count uint32, req *driver.RenderDrawingRequest) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			img, err := s.renderDrawing(ctx, req)
+			s.dispatchTo(id, driver.RenderDrawingResult(count, img, err))
+		}()
+	})
 }
 
 // EnableImages implements driver.ImageEnabler.
@@ -214,6 +229,7 @@ func (s *surface) menuIcon(icon driver.MenuIcon) []byte {
 	return nil
 }
 
+func (o *overlay) EnableRenderDrawing() { o.s.EnableRenderDrawing() }
 func (o *overlay) EnableImages()        { o.s.EnableImages() }
 func (o *overlay) EnableMenuIcons()     { o.s.EnableMenuIcons() }
 func (o *overlay) EnableCanvasImages()  { o.s.EnableCanvasImages() }

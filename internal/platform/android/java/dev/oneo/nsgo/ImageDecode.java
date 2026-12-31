@@ -42,15 +42,23 @@ final class ImageDecode {
     }
 
     /**
-     * Reads the request in payload from offset, its ID, flags (probe, from a file), maximum edge, maximum source
-     * pixels and then the file's path or the image's bytes, and answers it on a decoder's thread.
+     * A decode and a drawing share request IDs, workers and the same premultiplied pixel reply.
      */
-    static void handle(byte[] payload, int offset, Reporter reporter) {
+    static void handle(int kind, byte[] payload, int offset, Reporter reporter) {
         DECODERS.execute(() -> {
             int id = 0;
             try {
                 ByteBuffer in = ByteBuffer.wrap(payload, offset, payload.length - offset);
                 id = in.getInt();
+                if (kind == Protocol.EXT_RENDER_DRAWING) {
+                    Bitmap bitmap = CanvasNode.render(in);
+                    try {
+                        reporter.report(reply(id, "", bitmap.getWidth(), bitmap.getHeight(), bitmap));
+                    } finally {
+                        bitmap.recycle();
+                    }
+                    return;
+                }
                 int flags = in.get() & 0xff;
                 int maxEdge = Math.max(0, in.getInt());
                 long maxPixels = in.getLong();

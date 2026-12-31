@@ -111,6 +111,8 @@ const (
 	featImageCache uint64 = 1 << 46
 	// featPressRelease lets a touch click carry its release in the same event.
 	featPressRelease uint64 = 1 << 47
+	// featRenderDrawing plays a frozen drawing into a bitmap on a decoder thread and answers with msgImageDecodeReply.
+	featRenderDrawing uint64 = 1 << 48
 
 	supportedProtocolFeatures uint64 = featExtendedMessages |
 		featBulkTransfer |
@@ -159,7 +161,8 @@ const (
 		featImageSize |
 		featVideoStream |
 		featImageCache |
-		featPressRelease
+		featPressRelease |
+		featRenderDrawing
 )
 
 // errIncompatibleProtocol wraps protocol version negotiation failures so callers

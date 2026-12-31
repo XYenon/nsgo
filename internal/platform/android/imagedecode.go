@@ -62,11 +62,18 @@ func (imageDecodeHost) ReadRaster(ctx context.Context, r raster.Request) (driver
 	if r.Probe {
 		return d, nil
 	}
-	if reply.w <= 0 || reply.h <= 0 || reply.stride < reply.w*4 || len(reply.pixels) < reply.stride*(reply.h-1)+reply.w*4 {
-		return driver.DecodedImage{}, errors.New("android: ImageDecoder's pixels do not fill their size")
+	d.Image, err = reply.rgba()
+	if err != nil {
+		return driver.DecodedImage{}, err
 	}
-	d.Image = &image.RGBA{Pix: reply.pixels, Stride: reply.stride, Rect: image.Rect(0, 0, reply.w, reply.h)}
 	return d, nil
+}
+
+func (reply imageDecodeReply) rgba() (*image.RGBA, error) {
+	if reply.w <= 0 || reply.h <= 0 || reply.stride < reply.w*4 || len(reply.pixels) < reply.stride*(reply.h-1)+reply.w*4 {
+		return nil, errors.New("android: ImageDecoder's pixels do not fill their size")
+	}
+	return &image.RGBA{Pix: reply.pixels, Stride: reply.stride, Rect: image.Rect(0, 0, reply.w, reply.h)}, nil
 }
 
 // deliverImageDecode hands a msgImageDecodeReply to the request waiting for it.

@@ -1711,7 +1711,8 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                                     AssetPacks.handle(appContext, message, engine::write);
                                     return true;
                                 case Protocol.EXT_IMAGE_DECODE:
-                                    ImageDecode.handle(payload, 1, reply -> engine.write(Protocol.IMAGE_DECODE_REPLY, reply));
+                                case Protocol.EXT_RENDER_DRAWING:
+                                    ImageDecode.handle(ext, payload, 1, reply -> engine.write(Protocol.IMAGE_DECODE_REPLY, reply));
                                     return true;
                                 case Protocol.EXT_DECODERS:
                                     Decoders.handle(message.readInt(), reply -> engine.write(Protocol.DECODERS_REPLY, reply));

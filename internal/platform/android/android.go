@@ -174,7 +174,7 @@ const (
 	msgVideoFrameReply = 54
 	// msgAssetPacks lists the asset packs Play's Asset Delivery SDK has placed in the app's storage, each a name and its assets directory, after extAssetPacks asks to watch them, whenever one completes and, naming the pack, whenever Play fails or cancels a download (assetpacks_play.go, AssetPacks.java).
 	msgAssetPacks = 55
-	// msgImageDecodeReply answers extImageDecode: its request ID, an error ("" for none), the image's upright size, then the decoded pixels' width, height and row stride and their premultiplied RGBA rows, none for a probe (imagedecode.go). It comes in bulk fragments when it is longer than one.
+	// msgImageDecodeReply answers extImageDecode and extRenderDrawing: its request ID, an error ("" for none), the image's upright size, then the decoded pixels' width, height and row stride and their premultiplied RGBA rows, none for a probe (imagedecode.go). It comes in bulk fragments when it is longer than one.
 	msgImageDecodeReply = 56
 	// msgDecodersReply answers extDecoders: its request ID, an error ("" for none), then MediaCodecList's decoders, each a name and the MediaCodec types it decodes, then the types ImageDecoder reads (mediasupport.go).
 	msgDecodersReply = 57
@@ -260,6 +260,8 @@ const (
 	extImageCacheLimit = 36
 	// extNFC carries binary NFC reader and HCE commands for package nfc (nfc.go, NfcBridge.java), answered by msgNFCReport.
 	extNFC = 37
+	// extRenderDrawing plays a frozen drawing with CanvasNode.Player and replies via msgImageDecodeReply.
+	extRenderDrawing = 38
 	// extDownload carries a process-wide background download command as JSON, which NsgoEngine hands to BackgroundDownloadService.
 	extDownload = 5
 	// extGPUFrame submits an off-commit 3D GPU frame to GpuView.java, gpu.go's encoding.
@@ -779,10 +781,7 @@ func (s *surface) serve(app engine.App, opts Options, test *testOpen) {
 		case msgResize:
 			size, g, env, eighth := readResizeEighth(&r)
 			if env != nil {
-				s.clipboardWriteResultCap.Store(env.ClipboardWriteResult)
-				s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
-				s.treeOrderCap.Store(env.TreeOrder)
-				s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+				s.applyRuntimeCapabilities(env, eighth)
 				env.Battery = readBattery()
 				fillDeviceHints(env)
 			}
@@ -926,15 +925,12 @@ func (s *surface) serve(app engine.App, opts Options, test *testOpen) {
 			eighth := readEighthCapabilities(&r)
 			env.ClipboardWriteResult = clipboardWriteResultSupported(third, eighth)
 			env.TreeOrder = eighth&capTreeOrder != 0
-			s.clipboardWriteResultCap.Store(env.ClipboardWriteResult)
-			s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
-			s.treeOrderCap.Store(env.TreeOrder)
-			s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+			s.extendedMessages.Store(third&capExtendedMessages != 0)
+			s.applyRuntimeCapabilities(&env, eighth)
 			s.webSubresources.Store(fifth&capWebSubresources != 0)
 			env.WebViewCapabilities.RestrictSubresources = fifth&capWebSubresources != 0
 			s.webSnapshots.Store(fifth&capWebSnapshot != 0)
 			s.audioEvents.Store(fifth&capAudioEvents != 0 && third&capExtendedMessages != 0)
-			s.extendedMessages.Store(third&capExtendedMessages != 0)
 			s.fetchToFile.Store(third&capFetchToFile != 0)
 			s.playUpdates.Store(third&capPlayUpdates != 0)
 			s.extendedSensors.Store(fourth&capExtendedSensors != 0)
@@ -2345,7 +2341,11 @@ func (s *surface) mount(v *treeView, b *driver.MountBatch) error {
 					fn(s, v.id, it.Count, it.Value)
 				}
 			case driver.ItemRenderDrawing:
-				s.dispatchTo(v.id, driver.Event{Kind: driver.EventFiles, Count: it.Count, Text: driver.NoDrawingRenderer})
+				if render, ok := andRenderDrawing.Get(); ok && s.canRenderDrawings() {
+					render(s, v.id, it.Count, it.RenderDrawing())
+				} else {
+					s.dispatchTo(v.id, driver.Event{Kind: driver.EventFiles, Count: it.Count, Text: driver.NoDrawingRenderer})
+				}
 			case driver.ItemPopupMenu:
 				if !popupMenuCap {
 					// A runtime built before Android's popup menus shows none.
@@ -3956,6 +3956,18 @@ func writeViewStyleWithClipPath(w *writer, v *driver.ViewStyle, sendKeyframeFram
 		w.points(v.ShadowOffset.Y)
 		w.points(elevation)
 	}
+}
+
+func (s *surface) applyRuntimeCapabilities(env *driver.Environment, eighth byte) {
+	s.clipboardWriteResultCap.Store(env.ClipboardWriteResult)
+	s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
+	s.treeOrderCap.Store(env.TreeOrder)
+	s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+	env.CanRenderDrawings = s.canRenderDrawings()
+}
+
+func (s *surface) canRenderDrawings() bool {
+	return s.extendedMessages.Load() && s.protocolFeatures.Load()&featRenderDrawing != 0
 }
 
 func fillDeviceHints(env *driver.Environment) {

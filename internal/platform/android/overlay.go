@@ -325,10 +325,7 @@ func (s *surface) surfaceReport(r *reader) {
 		size, folds := readSize(r)
 		g := foldGeometry(size, folds)
 		env, eighth := readEnvironmentEighth(r)
-		s.clipboardWriteResultCap.Store(env.ClipboardWriteResult)
-		s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
-		s.treeOrderCap.Store(env.TreeOrder)
-		s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+		s.applyRuntimeCapabilities(&env, eighth)
 		env.Battery = readBattery()
 		fillDeviceHints(&env)
 		if id == 0 {
@@ -428,10 +425,7 @@ func (s *surface) surfaceReport(r *reader) {
 		size := driver.Size{Width: r.points(), Height: r.points()}
 		frame := driver.WindowFrame{X: r.points(), Y: r.points(), Move: true, Width: size.Width, Height: size.Height}
 		env, eighth := readEnvironmentEighth(r)
-		s.clipboardWriteResultCap.Store(env.ClipboardWriteResult)
-		s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
-		s.treeOrderCap.Store(env.TreeOrder)
-		s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+		s.applyRuntimeCapabilities(&env, eighth)
 		fillDeviceHints(&env)
 		s.omu.Lock()
 		densityChanged := o.initEnv.PixelRatio != env.PixelRatio
