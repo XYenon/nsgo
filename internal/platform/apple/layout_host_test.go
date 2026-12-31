@@ -135,3 +135,42 @@ func TestLayoutHostJoinsTheKeyboard(t *testing.T) {
 		arrives(t, twice)
 	})
 }
+
+func TestLayoutHostAnimatesMatchesSetFrame(t *testing.T) {
+	start := driver.Bounds{Size: driver.Size{Width: 20, Height: 20}}
+	moved := driver.Bounds{Origin: driver.Point{Y: 40}, Size: driver.Size{Width: 20, Height: 20}}
+	other := driver.Bounds{Origin: driver.Point{Y: 80}, Size: driver.Size{Width: 20, Height: 20}}
+	tr := &driver.LayoutTransition{Curve: driver.LayoutLinear, Duration: 100 * time.Millisecond}
+
+	framed := false
+	frame := start
+	host := LayoutHost[int]{
+		Motions: map[int]*LayoutMotion{},
+		Framed:  func(int) bool { return framed },
+		Frame:   func(int) driver.Bounds { return frame },
+		Place:   func(_ int, next driver.Bounds) { frame = next },
+		Now:     func() time.Duration { return 0 },
+		Start:   func(*driver.LayoutTransition) time.Duration { return 0 },
+		Tick:    func() {},
+	}
+	if host.Animates(1, &driver.MountItem{Frame: moved, Payload: tr}) {
+		t.Fatal("unframed view reported Animates")
+	}
+	framed = true
+	if host.Animates(1, &driver.MountItem{Frame: start, Payload: tr}) {
+		t.Fatal("unchanged frame at rest reported Animates")
+	}
+	if !host.Animates(1, &driver.MountItem{Frame: moved, Payload: tr}) {
+		t.Fatal("transition to new frame did not report Animates")
+	}
+	host.SetFrame(1, &driver.MountItem{Frame: moved, Payload: tr})
+	if !host.Animates(1, &driver.MountItem{Frame: moved}) {
+		t.Fatal("redundant frame matching in-flight target did not report Animates")
+	}
+	if !host.Animates(1, &driver.MountItem{Frame: other, Payload: driver.LayoutContinue{}}) {
+		t.Fatal("continuing frame did not report Animates")
+	}
+	if host.Animates(1, &driver.MountItem{Frame: other}) {
+		t.Fatal("immediate placement to a new frame reported Animates")
+	}
+}

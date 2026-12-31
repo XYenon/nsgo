@@ -72,8 +72,18 @@ func (host LayoutHost[V]) SetFrame(v V, item *driver.MountItem) {
 
 // Animates reports whether SetFrame takes v to item's frame over time.
 func (host LayoutHost[V]) Animates(v V, item *driver.MountItem) bool {
+	if !host.Framed(v) {
+		return false
+	}
 	m := host.Motions[v]
-	return host.Framed(v) && (item.Transition() != nil || item.Continues() && m != nil && m.Frame != nil)
+	target := host.Frame(v)
+	if m != nil && m.Frame != nil {
+		target = m.Frame.Target()
+	}
+	if item.Frame == target {
+		return m != nil && m.Frame != nil
+	}
+	return item.Transition() != nil || item.Continues() && m != nil && m.Frame != nil
 }
 
 // Appear starts an inserted view appearing on transition, unless nil.
