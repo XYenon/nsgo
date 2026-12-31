@@ -131,6 +131,8 @@ final class InputField extends EditText {
     private Drawable[] themeHandles;
     private int caretTint;
     private boolean inComposition;
+    /** Whether a keyboard restart for updated IME options waits for the active composition to end. */
+    private boolean pendingRestart;
     private String composed = "";
     /** The selection and clauses last reported with composed. */
     private String composedDetail = "";
@@ -645,6 +647,7 @@ final class InputField extends EditText {
     @Override
     protected void onFocusChanged(boolean focused, int direction, android.graphics.Rect previous) {
         if (!focused) {
+            pendingRestart = false;
             closeEditMenu();
             // A composition does not outlive the focus; end it before View's
             // focus listener reports the blur.
@@ -658,6 +661,7 @@ final class InputField extends EditText {
 
     @Override
     protected void onDetachedFromWindow() {
+        pendingRestart = false;
         closeEditMenu();
         super.onDetachedFromWindow();
     }
@@ -665,6 +669,7 @@ final class InputField extends EditText {
     /** ItemCommitComposition: the keyboard's composition ends as the user's commit would, the text it composed staying as committed text, which the engine already knows; the end applies the value the app set during it ({@link #syncComposition}). The keyboard restarts, so it drops the word it was composing rather than editing it on. */
     void commitComposition() {
         if (!inComposition) return;
+        pendingRestart = false;
         endComposition();
         InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.restartInput(this);
@@ -863,8 +868,13 @@ final class InputField extends EditText {
         configured = true;
         // The keyboard reads the action key when the input connects.
         if (restart && hasFocus()) {
-            InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.restartInput(this);
+            if (composing()) {
+                pendingRestart = true;
+            } else {
+                pendingRestart = false;
+                InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (imm != null) imm.restartInput(this);
+            }
         }
     }
 
@@ -978,7 +988,7 @@ final class InputField extends EditText {
         if (listener.has(Protocol.EVENT_COMPOSITION_CHANGE)) {
             listener.composition(composedNow, detail, !now);
         }
-        if (!now && (pendingText != null || holdsSelection())) {
+        if (!now && (pendingText != null || holdsSelection() || pendingRestart)) {
             // Not from inside the text watcher: the edit that ended the
             // composition is still in progress there.
             if (watching) post(this::applyPending);
@@ -998,13 +1008,19 @@ final class InputField extends EditText {
         if (inComposition) return;
         // Before setValue, which gives count the app's.
         boolean select = holdsSelection();
+        boolean restart = pendingRestart;
         pendingSelection = 0;
+        pendingRestart = false;
         if (pendingText != null) {
             String text = pendingText;
             pendingText = null;
             setValue(text, pendingCount);
         }
         if (select) select(pendingStart, pendingEnd, 0);
+        if (restart && hasFocus()) {
+            InputMethodManager imm = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.restartInput(this);
+        }
     }
 
     /** Whether a selection the app set during the composition waits, and the user has not edited the text since. */

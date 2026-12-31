@@ -149,6 +149,22 @@ public final class InputEditsCheck {
         f.configure(p);
         check("return keys seen by the keyboard", f.imeActions,
                 List.of(EditorInfo.IME_ACTION_SEND, EditorInfo.IME_ACTION_NONE, EditorInfo.IME_ACTION_DONE));
+        // Changing the return key during composition waits until it ends.
+        f.ic.setComposingText("ni", 1);
+        p.returnKey = 5; // ReturnKeySend
+        f.configure(p);
+        check("no restart during composition", f.imeActions.size(), 3);
+        f.ic.finishComposingText();
+        f.field.flushPosted();
+        check("restarts once composition ends", f.imeActions,
+                List.of(EditorInfo.IME_ACTION_SEND, EditorInfo.IME_ACTION_NONE, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_SEND));
+        // Blur drops a deferred restart.
+        f.ic.setComposingText("ha", 1);
+        p.returnKey = 4; // ReturnKeySearch
+        f.configure(p);
+        f.field.clearFocus();
+        f.field.flushPosted();
+        check("no restart on blur", f.imeActions.size(), 4);
     }
 
     /** A value set during a composition shows once it ends with nothing committed or the text the app has heard, unreported; a commit of other text is a newer edit, as field.State has it. */
