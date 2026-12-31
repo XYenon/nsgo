@@ -29,6 +29,9 @@ import (
 // maxMessage is the largest payload Java's reader takes (Protocol.MAX_MESSAGE_SIZE); it ends the process on a longer one as on a corrupt pipe, so the writer refuses it instead.
 const maxMessage = 64 << 20
 
+// extRenderDrawing plays a frozen drawing with CanvasNode.Player and replies via msgImageDecodeReply.
+const extRenderDrawing = 38
+
 // webProcessGoneDomain is the domain WebNode.java reports a web view's renderer process being gone under (WebNode.GONE_DOMAIN).
 const webProcessGoneDomain = "android.webkit.RenderProcessGoneDetail"
 

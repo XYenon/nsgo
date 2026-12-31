@@ -260,8 +260,6 @@ const (
 	extImageCacheLimit = 36
 	// extNFC carries binary NFC reader and HCE commands for package nfc (nfc.go, NfcBridge.java), answered by msgNFCReport.
 	extNFC = 37
-	// extRenderDrawing plays a frozen drawing with CanvasNode.Player and replies via msgImageDecodeReply.
-	extRenderDrawing = 38
 	// extDownload carries a process-wide background download command as JSON, which NsgoEngine hands to BackgroundDownloadService.
 	extDownload = 5
 	// extGPUFrame submits an off-commit 3D GPU frame to GpuView.java, gpu.go's encoding.
