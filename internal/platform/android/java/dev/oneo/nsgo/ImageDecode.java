@@ -1,14 +1,18 @@
 package dev.oneo.nsgo;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.ColorSpace;
 import android.graphics.ImageDecoder;
 import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -51,7 +55,7 @@ final class ImageDecode {
                 ByteBuffer in = ByteBuffer.wrap(payload, offset, payload.length - offset);
                 id = in.getInt();
                 if (kind == Protocol.EXT_RENDER_DRAWING) {
-                    Bitmap bitmap = CanvasNode.render(in);
+                    Bitmap bitmap = render(in);
                     try {
                         reporter.report(reply(id, "", bitmap.getWidth(), bitmap.getHeight(), bitmap));
                     } finally {
@@ -85,6 +89,41 @@ final class ImageDecode {
                 reporter.report(reply(id, message == null || message.isEmpty() ? failure.toString() : message, 0, 0, null));
             }
         });
+    }
+
+    /** Plays a snapshot on a decoder thread, without a View or its asynchronous picture cache. */
+    private static Bitmap render(ByteBuffer in) throws IOException {
+        int w = in.getInt(), h = in.getInt();
+        float width = in.getFloat(), height = in.getFloat(), scale = in.getFloat();
+        Map<String, CanvasNode.Picture> images = new HashMap<>();
+        try {
+            for (int n = in.getInt(); n > 0; n--) {
+                String key = CanvasNode.Player.string(in);
+                float density = in.getFloat();
+                boolean pixels = in.get() != 0;
+                byte[] data = new byte[in.getInt()];
+                in.get(data);
+                Bitmap bitmap;
+                if (pixels) {
+                    DataInputStream frame = new DataInputStream(new ByteArrayInputStream(data));
+                    bitmap = PixelFrame.read(frame, data).copyInto(null);
+                } else {
+                    bitmap = ImageNode.Encoded.of(null, 0, data).decodeUpright();
+                }
+                if (bitmap == null) throw new IOException("cannot render canvas image");
+                images.put(key, new CanvasNode.Picture(bitmap, density));
+            }
+            int length = in.getInt();
+            in.limit(in.position() + length);
+            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            bitmap.setDensity(Bitmap.DENSITY_NONE);
+            Canvas canvas = new Canvas(bitmap);
+            canvas.scale(scale, scale);
+            new CanvasNode.Player(null).play(canvas, width, height, scale, scale, null, images, in.slice());
+            return bitmap;
+        } finally {
+            for (CanvasNode.Picture picture : images.values()) picture.dispose();
+        }
     }
 
     /** left is the orientation the decoder leaves the picture in. */

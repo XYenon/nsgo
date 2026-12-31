@@ -34,9 +34,6 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeProvider;
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.Bidi;
@@ -596,41 +593,6 @@ class CanvasNode extends View {
         backingDirty = false;
         fullRedraw = false;
         pendingClip = null;
-    }
-
-    /** Plays a snapshot on a decoder thread, without a View or its asynchronous picture cache. */
-    static Bitmap render(ByteBuffer in) throws IOException {
-        int w = in.getInt(), h = in.getInt();
-        float width = in.getFloat(), height = in.getFloat(), scale = in.getFloat();
-        Map<String, Picture> images = new HashMap<>();
-        try {
-            for (int n = in.getInt(); n > 0; n--) {
-                String key = Player.string(in);
-                float density = in.getFloat();
-                boolean pixels = in.get() != 0;
-                byte[] data = new byte[in.getInt()];
-                in.get(data);
-                Bitmap bitmap;
-                if (pixels) {
-                    DataInputStream frame = new DataInputStream(new ByteArrayInputStream(data));
-                    bitmap = PixelFrame.read(frame, data).copyInto(null);
-                } else {
-                    bitmap = ImageNode.Encoded.of(null, 0, data).decodeUpright();
-                }
-                if (bitmap == null) throw new IOException("cannot render canvas image");
-                images.put(key, new Picture(bitmap, density));
-            }
-            int length = in.getInt();
-            in.limit(in.position() + length);
-            Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            bitmap.setDensity(Bitmap.DENSITY_NONE);
-            Canvas canvas = new Canvas(bitmap);
-            canvas.scale(scale, scale);
-            new Player(null).play(canvas, width, height, scale, scale, null, images, in.slice());
-            return bitmap;
-        } finally {
-            for (Picture picture : images.values()) picture.bitmap.recycle();
-        }
     }
 
     /** Replays a static drawing, also used by the tab bar's SVG icons. */
@@ -2242,7 +2204,7 @@ class CanvasNode extends View {
             return (color & 0x00ffffff) | (alpha << 24);
         }
 
-        private static String string(ByteBuffer b) {
+        static String string(ByteBuffer b) {
             byte[] bytes = new byte[b.getInt()];
             b.get(bytes);
             return new String(bytes, StandardCharsets.UTF_8);
