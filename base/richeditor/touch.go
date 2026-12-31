@@ -496,6 +496,10 @@ func (v *rv) handleAt(edge handleEdge) (Rect2, bool) {
 	if !ok {
 		return Rect2{}, false
 	}
+	top := float64(v.scrollY.Get()) - v.contentTop()
+	if caret.Y+caret.Height <= top || caret.Y >= top+float64(v.viewport.Get().Height) {
+		return Rect2{}, false
+	}
 	return handleBox(edge, caret), true
 }
 
@@ -740,11 +744,21 @@ func (v *rv) handles() core.Node {
 		return v.focused.Get() && v.hasTextHandles()
 	}
 	return core.Show{When: shown, Then: func(cx *core.Scope) core.Node {
-		return core.Group{v.handleView(cx, edgeStart), v.handleView(cx, edgeEnd)}
+		// A knob can lie entirely outside a one-line editor. Keep its touch
+		// target out of the scroll clip and follow the content in its host.
+		origin := core.NewSignal(cx, core.Point{})
+		cx.WatchBounds(func() *core.Ref { return v.content }, func(e core.BoundsEvent) {
+			origin.Set(e.Frame.Origin)
+		})
+		return core.Overlay{
+			PointerEvents: core.PointerEventsBoxNone,
+			Style:         core.Style{Width: core.Pct(100), Height: core.Pct(100)},
+			Children:      []core.Node{v.handleView(cx, edgeStart, origin), v.handleView(cx, edgeEnd, origin)},
+		}
 	}}
 }
 
-func (v *rv) handleView(cx *core.Scope, edge handleEdge) core.Node {
+func (v *rv) handleView(cx *core.Scope, edge handleEdge, origin *core.Signal[core.Point]) core.Node {
 	id := "rich-editor-selection-handle-end"
 	if edge == edgeStart {
 		id = "rich-editor-selection-handle-start"
@@ -801,18 +815,18 @@ func (v *rv) handleView(cx *core.Scope, edge handleEdge) core.Node {
 		HitSlop: slop,
 		StyleFunc: func() core.Style {
 			s := at.Get()
-			st := core.Style{
+			if !s.ok {
+				return core.Style{Display: core.DisplayNone}
+			}
+			p := origin.Get()
+			return core.Style{
 				Position:      core.Absolute,
-				Left:          core.Pt(core.Points(s.r.X)),
-				Top:           core.Pt(core.Points(s.r.Y)),
+				Left:          core.Pt(p.X + core.Points(s.r.X)),
+				Top:           core.Pt(p.Y + core.Points(s.r.Y)),
 				Width:         core.Pt(handleWidth),
 				Height:        core.Pt(core.Points(max(s.r.Height, knobRoom))),
 				PhysicalEdges: core.PhysicalEdges{Inset: core.SideLeft | core.SideRight},
 			}
-			if !s.ok {
-				st.Opacity = core.Alpha(0)
-			}
-			return st
 		},
 		Responder: &core.Responder{
 			Claims:      []core.TouchClaim{{Ask: func(core.ResponderEvent) bool { return at.GetUntracked().ok }}},

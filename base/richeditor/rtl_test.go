@@ -118,7 +118,7 @@ func TestSelectionHandlesRightToLeft(t *testing.T) {
 	var ref Ref
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return View{Editor: s, Ref: &ref, AutoFocus: true, Style: core.Style{Width: core.Pt(500), Height: core.Pt(300)}}
-	}, rtlPhone())
+	}, nsgotest.Size(600, 400), rtlPhone())
 	app.Settle()
 	r, ok := PageCoordsIn(app, s, 9, 1)
 	if !ok {
@@ -146,8 +146,8 @@ func TestSelectionHandlesRightToLeft(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no handle", c.id)
 		}
-		frame := app.Find("id:" + c.id).Frame
-		if !rtlNear(frame.Origin.X, core.Points(handled.X)) || !rtlNear(frame.Origin.Y, core.Points(handled.Y)) ||
+		frame := app.Find("id:" + c.id).Bounds()
+		if !rtlNear(frame.Origin.X, box.Origin.X+core.Points(handled.X)) || !rtlNear(frame.Origin.Y, box.Origin.Y+core.Points(handled.Y)) ||
 			!rtlNear(frame.Size.Width, core.Points(handled.Width)) || !rtlNear(frame.Size.Height, core.Points(handled.Height)) {
 			t.Fatalf("%s: handle box %+v drawn at %+v", c.id, handled, frame)
 		}

@@ -706,6 +706,73 @@ func TestBubbleMenuFollowsAsTheKeyboardMovesTheEditor(t *testing.T) {
 	}
 }
 
+func TestTouchHandlesFollowEditorScroll(t *testing.T) {
+	s := session(t, lines(10))
+	app := nsgotest.Start(t, view(s, func(v *richeditor.View) {
+		v.Style = core.Style{Height: core.Pt(60), LineHeight: 20, Margin: core.All(40)}
+	}), phone(t, core.OSAndroid))
+	app.Settle()
+	app.LongPressAt("id:rich-editor-content", core.Point{X: 8, Y: 30})
+	const id = "id:rich-editor-selection-handle-end"
+	y := app.Find(id).Bounds().Origin.Y
+	app.ScrollTo("id:rich-editor-scroll", core.Point{Y: 10})
+	app.Settle()
+	if got := app.Find(id).Bounds().Origin.Y; got != y-10 {
+		t.Fatalf("handle at %v after scrolling, want %v", got, y-10)
+	}
+	app.ScrollTo("id:rich-editor-scroll", core.Point{Y: 80})
+	app.Settle()
+	if app.Exists(id) || app.Exists("id:rich-editor-selection-handle-start") {
+		t.Fatal("offscreen selection still has handles")
+	}
+	app.ScrollTo("id:rich-editor-scroll", core.Point{})
+	app.Settle()
+	if got := app.Find(id).Bounds().Origin.Y; got != y {
+		t.Fatalf("handle at %v after scrolling back, want %v", got, y)
+	}
+}
+
+func TestTouchHandlesOutsideSingleLineEditor(t *testing.T) {
+	s := session(t, "alpha beta gamma\n")
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return core.View{Style: core.Style{Padding: core.All(40)}, Children: []core.Node{
+			core.View{Style: core.Style{Overflow: core.Hidden}, Children: []core.Node{
+				richeditor.View{Editor: s, Style: core.Style{Height: core.Pt(20), FontSize: 16, LineHeight: 20}},
+			}},
+		}}
+	}, phone(t, core.OSAndroid))
+	app.Settle()
+	app.LongPressAt("id:rich-editor-content", contentPoint(t, app, s, 8))
+	app.Settle()
+	scroll := app.Find("id:rich-editor-scroll").Bounds()
+	for _, edge := range []string{"start", "end"} {
+		id := "id:rich-editor-selection-handle-" + edge
+		b := app.Find(id).Bounds()
+		at := core.Point{X: b.Size.Width / 2, Y: 8}
+		if edge == "end" {
+			at.Y = b.Size.Height - 8
+		}
+		y := b.Origin.Y + at.Y
+		if y >= scroll.Origin.Y && y < scroll.Origin.Y+scroll.Size.Height {
+			t.Fatalf("%s knob at %v inside scroll %+v", edge, y, scroll)
+		}
+		finger := app.Touch(id, at)
+		if app.TextLoupe == nil {
+			t.Fatalf("%s knob at %v outside scroll %+v did not take the touch", edge, y, scroll)
+		}
+		if edge == "start" {
+			at.X -= 80
+		} else {
+			at.X += 80
+		}
+		finger.Move(at)
+		finger.Lift()
+	}
+	if got := selected(s); got != "alpha beta gamma" {
+		t.Fatalf("dragged to %q", got)
+	}
+}
+
 func TestTouchHandleDragShowsAndHidesTextLoupe(t *testing.T) {
 	s := session(t, "alpha beta gamma delta\n")
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
