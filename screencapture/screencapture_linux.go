@@ -1045,7 +1045,7 @@ func platformPickFrames(cx *core.Scope, o PickOptions, frame func(Frame), audio 
 		// 5. Run GStreamer PipeWire pipeline and optional system audio capture.
 		var audioDone <-chan struct{}
 		if o.Audio && audio != nil {
-			audioDone = startLinuxSystemAudio(o.ExcludeSelf, audio, stopCh, sessionClosedCh)
+			audioDone = startLinuxSystemAudio(o, audio, stopCh, sessionClosedCh)
 		}
 		runErr := runLinuxPipeWireStream(pwFD, nodeID, o, mainCtx, frame, stopCh, sessionClosedCh)
 		if audioDone != nil {

@@ -541,6 +541,7 @@ type macCaptureSession struct {
 	opts         Options
 	recordOut    string // non-empty for Record; empty for Frames
 	captureAudio bool
+	onAudioError func(error)
 	onFrame      func(Frame)
 	onAudio      func(AudioFrame)
 	doneFrame    func(error)
@@ -653,7 +654,13 @@ func (s *macCaptureSession) startWithFilter(filter objc.ID, targetW, targetH, sc
 	config.Send(sel("setShowsCursor:"), s.opts.Cursor)
 	config.Send(sel("setScalesToFit:"), true)
 	config.Send(sel("setQueueDepth:"), int(6))
-	wantAudio := s.captureAudio && s.onAudio != nil && platformAudioSupported()
+	wantAudio := s.captureAudio && s.onAudio != nil
+	if wantAudio && !platformAudioSupported() {
+		wantAudio = false
+		if s.onAudioError != nil {
+			s.onAudioError(ErrUnsupported)
+		}
+	}
 	if wantAudio {
 		config.Send(sel("setCapturesAudio:"), true)
 		if s.opts.ExcludeSelf {
@@ -730,6 +737,9 @@ func (s *macCaptureSession) startWithFilter(filter objc.ID, targetW, targetH, sc
 			s.captureAudio = false
 			s.onAudio = nil
 			s.mu.Unlock()
+			if s.onAudioError != nil {
+				s.onAudioError(errors.New("screencapture: cannot attach ScreenCaptureKit audio output"))
+			}
 		}
 	}
 
@@ -1430,6 +1440,7 @@ func (p *macPickerSession) handlePicked(filter objc.ID) {
 				ExcludeSelf: p.opts.ExcludeSelf,
 			},
 			captureAudio: p.opts.Audio,
+			onAudioError: p.opts.OnAudioError,
 			onFrame:      p.onFrame,
 			onAudio:      p.onAudio,
 			doneFrame:    p.doneFrame,

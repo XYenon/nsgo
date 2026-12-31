@@ -6,7 +6,22 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"testing"
+	"time"
 )
+
+func TestLinuxAudioFailure(t *testing.T) {
+	t.Setenv("PIPEWIRE_REMOTE", t.TempDir()+"/absent")
+	var failure error
+	done := startLinuxSystemAudio(PickOptions{Audio: true, ExcludeSelf: true, OnAudioError: func(err error) { failure = err }}, func(AudioFrame) { t.Error("unexpected audio") }, nil, nil)
+	select {
+	case <-done:
+		if failure == nil {
+			t.Fatal("audio failure was not reported")
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("audio capture did not stop")
+	}
+}
 
 func TestLinuxPWFormat(t *testing.T) {
 	const want = "a00000000f0000000300040003000000010000000000000004000000030000000100000000000000020000000000000004000000030000000100000000000000010001000000000004000000030000001b010000000000000300010000000000040000000400000080bb0000000000000400010000000000040000000400000002000000000000000500010000000000100000000d00000004000000030000000300000004000000"

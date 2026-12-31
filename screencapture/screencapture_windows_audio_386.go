@@ -4,7 +4,10 @@ package screencapture
 
 func platformAudioSupported() bool { return false }
 
-func startWinSystemAudio(_ bool, _ func(AudioFrame), _ <-chan struct{}) <-chan struct{} {
+func startWinSystemAudio(opts PickOptions, _ func(AudioFrame), _ <-chan struct{}) <-chan struct{} {
+	if opts.OnAudioError != nil {
+		opts.OnAudioError(ErrUnsupported)
+	}
 	done := make(chan struct{})
 	close(done)
 	return done

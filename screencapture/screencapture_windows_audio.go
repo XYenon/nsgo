@@ -4,6 +4,7 @@ package screencapture
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
 	"runtime"
 	"syscall"
@@ -108,47 +109,52 @@ func winProcessLoopbackSupported() bool {
 	return windows.RtlGetVersion().BuildNumber >= firstProcessLoopbackBuild && procActivateAudioInterfaceAsync.Find() == nil
 }
 
-func startWinSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh <-chan struct{}) <-chan struct{} {
+func startWinSystemAudio(opts PickOptions, onAudio func(AudioFrame), stopCh <-chan struct{}) <-chan struct{} {
 	done := make(chan struct{})
-	if onAudio == nil {
-		close(done)
-		return done
-	}
 	go func() {
 		defer close(done)
-		runtime.LockOSThread()
-		defer runtime.UnlockOSThread()
-		if !ensureWinMTA() {
-			return
-		}
-		if excludeSelf {
-			// Endpoint loopback would feed the application's own playback back into the call.
-			client := openWinProcessLoopbackClient(stopCh)
-			if client == nil {
-				return
+		if err := captureWinSystemAudio(opts.ExcludeSelf, onAudio, stopCh); err != nil && opts.OnAudioError != nil {
+			select {
+			case <-stopCh:
+			default:
+				opts.OnAudioError(err)
 			}
-			defer client.release()
-			wf := winWaveFormatEx{
-				formatTag:      winWaveFormatIEEEFloat,
-				channels:       winAudioChannels,
-				samplesPerSec:  winAudioSampleRate,
-				avgBytesPerSec: winAudioSampleRate * winAudioChannels * 4,
-				blockAlign:     winAudioChannels * 4,
-				bitsPerSample:  32,
-			}
-			flags := uintptr(audclntStreamFlagsLoopback | audclntStreamFlagsEventCallback | audclntStreamFlagsAutoConvertPCM | audclntStreamFlagsSRCDefault)
-			runWinWASAPILoop(client, &wf, flags, onAudio, stopCh)
-			return
 		}
-		client, fmtPtr := openWinDefaultLoopbackClient()
-		if client == nil || fmtPtr == nil {
-			return
-		}
-		defer client.release()
-		defer procCoTaskMemFree.Call(uintptr(fmtPtr))
-		runWinWASAPILoop(client, (*winWaveFormatEx)(fmtPtr), audclntStreamFlagsLoopback|audclntStreamFlagsEventCallback, onAudio, stopCh)
 	}()
 	return done
+}
+
+func captureWinSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh <-chan struct{}) error {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if !ensureWinMTA() {
+		return errors.New("screencapture: cannot initialize COM for audio")
+	}
+	if excludeSelf {
+		// Endpoint loopback would feed the application's own playback back into the call.
+		client := openWinProcessLoopbackClient(stopCh)
+		if client == nil {
+			return errors.New("screencapture: cannot activate WASAPI process loopback")
+		}
+		defer client.release()
+		wf := winWaveFormatEx{
+			formatTag:      winWaveFormatIEEEFloat,
+			channels:       winAudioChannels,
+			samplesPerSec:  winAudioSampleRate,
+			avgBytesPerSec: winAudioSampleRate * winAudioChannels * 4,
+			blockAlign:     winAudioChannels * 4,
+			bitsPerSample:  32,
+		}
+		flags := uintptr(audclntStreamFlagsLoopback | audclntStreamFlagsEventCallback | audclntStreamFlagsAutoConvertPCM | audclntStreamFlagsSRCDefault)
+		return runWinWASAPILoop(client, &wf, flags, onAudio, stopCh)
+	}
+	client, fmtPtr := openWinDefaultLoopbackClient()
+	if client == nil || fmtPtr == nil {
+		return errors.New("screencapture: cannot activate WASAPI endpoint loopback")
+	}
+	defer client.release()
+	defer procCoTaskMemFree.Call(uintptr(fmtPtr))
+	return runWinWASAPILoop(client, (*winWaveFormatEx)(fmtPtr), audclntStreamFlagsLoopback|audclntStreamFlagsEventCallback, onAudio, stopCh)
 }
 
 func openWinProcessLoopbackClient(stopCh <-chan struct{}) *winCOM {
@@ -285,60 +291,71 @@ func winAudioWaveFormat(wfx *winWaveFormatEx) (sampleRate, channels int, isFloat
 	return rate, ch, isFloat, true
 }
 
-func runWinWASAPILoop(client *winCOM, wfx *winWaveFormatEx, streamFlags uintptr, onAudio func(AudioFrame), stopCh <-chan struct{}) bool {
+func runWinWASAPILoop(client *winCOM, wfx *winWaveFormatEx, streamFlags uintptr, onAudio func(AudioFrame), stopCh <-chan struct{}) error {
 	sampleRate, ch, isFloat, ok := winAudioWaveFormat(wfx)
 	if !ok {
-		return false
+		return errors.New("screencapture: unsupported WASAPI audio format")
 	}
 
-	audioEvent, _, _ := procCreateEventW.Call(0, 0, 0, 0)
+	audioEvent, _, eventErr := procCreateEventW.Call(0, 0, 0, 0)
 	if audioEvent == 0 {
-		return false
+		return eventErr
 	}
 	defer procCloseHandle.Call(audioEvent)
 
-	stopEvent, _, _ := procCreateEventW.Call(0, 1, 0, 0)
+	stopEvent, _, eventErr := procCreateEventW.Call(0, 1, 0, 0)
 	if stopEvent == 0 {
-		return false
+		return eventErr
 	}
 	defer procCloseHandle.Call(stopEvent)
 
 	if hr := client.call(acInitialize, audclntShareModeShared, streamFlags, uintptr(winAudioBufferHns), 0, uintptr(unsafe.Pointer(wfx)), 0); winFailed(hr) {
-		return false
+		return winHRError("IAudioClient.Initialize", hr)
 	}
 	if hr := client.call(acSetEventHandle, audioEvent); winFailed(hr) {
-		return false
+		return winHRError("IAudioClient.SetEventHandle", hr)
 	}
 	var capture *winCOM
 	if hr := client.call(acGetService, uintptr(unsafe.Pointer(&iidIAudioCaptureClient)), uintptr(unsafe.Pointer(&capture))); winFailed(hr) || capture == nil {
-		return false
+		return winHRError("IAudioClient.GetService", hr)
 	}
 	defer capture.release()
 	if hr := client.call(acStart); winFailed(hr) {
-		return false
+		return winHRError("IAudioClient.Start", hr)
 	}
 	defer client.call(acStop)
 
+	cancelWatcher := make(chan struct{})
 	watcherDone := make(chan struct{})
 	go func() {
+		defer close(watcherDone)
 		select {
 		case <-stopCh:
 			procSetEvent.Call(stopEvent)
-		case <-watcherDone:
+		case <-cancelWatcher:
 		}
 	}()
-	defer close(watcherDone)
+	defer func() {
+		close(cancelWatcher)
+		<-watcherDone
+	}()
 
 	var startTime time.Time
 	handles := [2]uintptr{stopEvent, audioEvent}
 	for {
-		r, _, _ := procWaitForMultipleObjects.Call(2, uintptr(unsafe.Pointer(&handles[0])), 0, 100)
+		r, _, waitErr := procWaitForMultipleObjects.Call(2, uintptr(unsafe.Pointer(&handles[0])), 0, 100)
+		if uint32(r) == windows.WAIT_FAILED {
+			return waitErr
+		}
 		if r == winWaitObject0 {
-			return true
+			return nil
 		}
 		for {
 			var packetFrames uint32
-			if hr := capture.call(ccGetNextPacketSize, uintptr(unsafe.Pointer(&packetFrames))); winFailed(hr) || packetFrames == 0 {
+			if hr := capture.call(ccGetNextPacketSize, uintptr(unsafe.Pointer(&packetFrames))); winFailed(hr) {
+				return winHRError("IAudioCaptureClient.GetNextPacketSize", hr)
+			}
+			if packetFrames == 0 {
 				break
 			}
 			var (
@@ -349,7 +366,7 @@ func runWinWASAPILoop(client *winCOM, wfx *winWaveFormatEx, streamFlags uintptr,
 				qpcPos    uint64
 			)
 			if hr := capture.call(ccGetBuffer, uintptr(unsafe.Pointer(&data)), uintptr(unsafe.Pointer(&numFrames)), uintptr(unsafe.Pointer(&flags)), uintptr(unsafe.Pointer(&devPos)), uintptr(unsafe.Pointer(&qpcPos))); winFailed(hr) {
-				return true
+				return winHRError("IAudioCaptureClient.GetBuffer", hr)
 			}
 			if numFrames > 0 {
 				total := int(numFrames) * ch
@@ -377,7 +394,9 @@ func runWinWASAPILoop(client *winCOM, wfx *winWaveFormatEx, streamFlags uintptr,
 					Timestamp:  ts,
 				})
 			}
-			capture.call(ccReleaseBuffer, uintptr(numFrames))
+			if hr := capture.call(ccReleaseBuffer, uintptr(numFrames)); winFailed(hr) {
+				return winHRError("IAudioCaptureClient.ReleaseBuffer", hr)
+			}
 		}
 	}
 }

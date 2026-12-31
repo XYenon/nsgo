@@ -845,7 +845,7 @@ func platformPickFrames(cx *core.Scope, o PickOptions, frame func(Frame), audio 
 				var audioDone <-chan struct{}
 				audioStop := make(chan struct{})
 				if o.Audio && audio != nil {
-					audioDone = startWinSystemAudio(o.ExcludeSelf, audio, audioStop)
+					audioDone = startWinSystemAudio(o, audio, audioStop)
 				}
 				stopAudio := sync.OnceFunc(func() {
 					close(audioStop)

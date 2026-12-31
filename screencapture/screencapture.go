@@ -194,6 +194,9 @@ type PickOptions struct {
 	// Audio requests system or source audio alongside video when using
 	// PickStream on a platform that supports it.
 	Audio bool
+	// OnAudioError reports an audio capture failure on the engine goroutine.
+	// Video continues and done still reports the end of the stream.
+	OnAudioError func(error)
 }
 
 // Frame is one captured 32-bit BGRA frame delivered by Frames or PickFrames.
@@ -474,6 +477,9 @@ func PickStream(cx *core.Scope, o PickOptions, frame func(Frame), audio func(Aud
 		return func() {}
 	}
 	o = normalizePickOptions(o)
+	if notify := o.OnAudioError; notify != nil {
+		o.OnAudioError = func(err error) { deliver(cx, func() { notify(err) }) }
+	}
 
 	if h := boundHost(cx); h != nil {
 		if h.PickFrames == nil {

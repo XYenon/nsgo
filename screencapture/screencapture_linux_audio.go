@@ -4,6 +4,7 @@ package screencapture
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -620,9 +621,12 @@ func (s *linuxPWSession) close() {
 	close(s.frames)
 }
 
-func startLinuxSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh, closedCh <-chan struct{}) <-chan struct{} {
+func startLinuxSystemAudio(opts PickOptions, onAudio func(AudioFrame), stopCh, closedCh <-chan struct{}) <-chan struct{} {
 	done := make(chan struct{})
-	if onAudio == nil || !loadLinuxAudioCapture() {
+	if !loadLinuxPipeWire() {
+		if opts.OnAudioError != nil {
+			opts.OnAudioError(ErrUnsupported)
+		}
 		close(done)
 		return done
 	}
@@ -635,11 +639,18 @@ func startLinuxSystemAudio(excludeSelf bool, onAudio func(AudioFrame), stopCh, c
 	}()
 	go func() {
 		defer s.close()
-		if s.start(excludeSelf) {
-			select {
-			case <-stopCh:
-			case <-closedCh:
-			case <-s.failed:
+		if !s.start(opts.ExcludeSelf) {
+			if opts.OnAudioError != nil {
+				opts.OnAudioError(errors.New("screencapture: cannot start PipeWire audio"))
+			}
+			return
+		}
+		select {
+		case <-stopCh:
+		case <-closedCh:
+		case <-s.failed:
+			if opts.OnAudioError != nil {
+				opts.OnAudioError(ErrInterrupted)
 			}
 		}
 	}()
