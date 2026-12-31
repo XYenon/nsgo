@@ -143,7 +143,19 @@ func (g *linuxPWGraph) eligible(id uint32) bool {
 	if pid := linuxPWID(client.app); pid == pwAny || pid == 0 {
 		return false
 	}
-	return n.pids.app != g.self && n.pids.sec != g.self && client.app != g.self && client.sec != g.self
+	// The capture connection is native: its peer credentials give our PID
+	// as seen by the server, even across a sandbox PID namespace.
+	capture, ok := g.nodes[g.capture]
+	hostPID := g.clients[capture.client].sec
+	if pid := linuxPWID(hostPID); !ok || pid == pwAny || pid == 0 {
+		return false
+	}
+	for _, pid := range [...]string{n.pids.app, n.pids.sec, client.app, client.sec} {
+		if pid == g.self || pid == hostPID {
+			return false
+		}
+	}
+	return true
 }
 
 func (p linuxPWPort) routesTo(input string) bool {

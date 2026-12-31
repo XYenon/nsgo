@@ -20,6 +20,37 @@ func TestLinuxPWFormat(t *testing.T) {
 	}
 }
 
+func addCaptureClient(graph *linuxPWGraph, hostPID string) {
+	graph.capture = 10
+	graph.add(10, pwNode, map[string]string{"media.class": "Stream/Input/Audio", "client.id": "9"})
+	graph.add(9, pwClient, map[string]string{"pipewire.sec.pid": hostPID})
+}
+
+func TestLinuxPWCaptureNamespace(t *testing.T) {
+	graph := newLinuxPWGraph("2")
+	graph.add(20, pwNode, map[string]string{"media.class": "Stream/Output/Audio", "client.id": "30"})
+	graph.add(30, pwClient, map[string]string{"application.process.id": "900", "pipewire.sec.pid": "301"})
+	if graph.eligible(20) {
+		t.Fatal("linked before capture identity arrived")
+	}
+	addCaptureClient(graph, "900")
+	if graph.eligible(20) {
+		t.Fatal("captured self under host PID")
+	}
+	graph.add(30, pwClient, map[string]string{"application.process.id": "2", "pipewire.sec.pid": "301"})
+	if graph.eligible(20) {
+		t.Fatal("captured self under sandbox PID")
+	}
+	graph.add(30, pwClient, map[string]string{"application.process.id": "901", "pipewire.sec.pid": "301"})
+	if !graph.eligible(20) {
+		t.Fatal("excluded unrelated player on same bridge")
+	}
+	graph.remove(9)
+	if graph.eligible(20) {
+		t.Fatal("retained stale capture identity")
+	}
+}
+
 func TestLinuxPWEligibility(t *testing.T) {
 	for _, tc := range []struct {
 		name, app, sec, clientApp, clientSec string
@@ -38,6 +69,7 @@ func TestLinuxPWEligibility(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			g := newLinuxPWGraph("42")
+			addCaptureClient(g, "42")
 			g.add(1, pwClient, map[string]string{"application.process.id": tc.clientApp, "pipewire.sec.pid": tc.clientSec})
 			g.add(2, pwNode, map[string]string{"media.class": "Stream/Output/Audio", "client.id": "1", "application.process.id": tc.app, "pipewire.sec.pid": tc.sec})
 			if g.eligible(2) != tc.want {
@@ -91,7 +123,7 @@ func TestLinuxPWReconcile(t *testing.T) {
 	}
 	g.add(11, pwPort, map[string]string{"node.id": "10", "port.direction": "in", "audio.channel": "FL"})
 	g.add(12, pwPort, map[string]string{"node.id": "10", "port.direction": "in", "audio.channel": "FR"})
-	g.capture = 10
+	addCaptureClient(g, "42")
 	check(0)
 	g.add(21, pwPort, map[string]string{"node.id": "20", "port.direction": "out", "audio.channel": "MONO"})
 	g.add(20, pwNode, map[string]string{"media.class": "Stream/Output/Audio", "client.id": "30"})
