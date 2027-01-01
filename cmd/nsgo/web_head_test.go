@@ -74,12 +74,13 @@ web:
 			basePos := strings.Index(doc, `<base href="/play/">`)
 			pokiPos := strings.Index(doc, poki)
 			preconnectPos := strings.Index(doc, preconnect)
+			fsPos := strings.Index(doc, `<script src="nsgo-fs`)
 			execPos := strings.Index(doc, `<script src="wasm_exec`)
 			headEndPos := strings.Index(doc, `</head>`)
 			modulePos := strings.Index(doc, `<script type="module" src="mount`)
-			if !(charsetPos >= 0 && charsetPos < basePos && basePos < pokiPos && pokiPos < preconnectPos && preconnectPos < execPos && execPos < headEndPos && headEndPos < modulePos) {
-				t.Fatalf("%s head tag order wrong (charset=%d base=%d poki=%d preconnect=%d exec=%d </head>=%d module=%d):\n%s",
-					mode, charsetPos, basePos, pokiPos, preconnectPos, execPos, headEndPos, modulePos, doc)
+			if !(charsetPos >= 0 && charsetPos < basePos && basePos < pokiPos && pokiPos < preconnectPos && preconnectPos < fsPos && fsPos < execPos && execPos < headEndPos && headEndPos < modulePos) {
+				t.Fatalf("%s head tag order wrong (charset=%d base=%d poki=%d preconnect=%d fs=%d exec=%d </head>=%d module=%d):\n%s",
+					mode, charsetPos, basePos, pokiPos, preconnectPos, fsPos, execPos, headEndPos, modulePos, doc)
 			}
 		})
 	}

@@ -2441,7 +2441,8 @@ func buildWeb(ctx context.Context, p *project, dir string, dev bool) error {
 	// The page's own files: its style, and its module, which runs the app
 	// unless web.mount leaves that to the app's own script, so a policy that
 	// runs none of its scripts inline still runs it.
-	page["Exec"] = app.Exec
+	// nsgo-fs.js puts in Go's files before wasm_exec.js puts in its stand-in.
+	page["FS"], page["Exec"] = app.FS, app.Exec
 	if page["Style"], err = write("page.css", pageCSS(p, launch.Style)); err != nil {
 		return err
 	}
@@ -2696,6 +2697,7 @@ var indexHTML = template.Must(template.New("index").Parse(`<!doctype html>
 <link rel="modulepreload" href="{{.Host}}">
 {{- end}}
 <link rel="stylesheet" href="{{.Style}}">
+<script src="{{.FS}}"></script>
 <script src="{{.Exec}}"></script>
 </head>
 <body>
