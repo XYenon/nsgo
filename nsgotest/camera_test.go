@@ -209,3 +209,48 @@ func TestCameraInterruptionAndScopeCleanup(t *testing.T) {
 		t.Fatalf("unexpected child stop error: %v", childStopErr)
 	}
 }
+
+func TestCameraTemporaryInterruption(t *testing.T) {
+	var scope *core.Scope
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		scope = cx
+		return core.View{}
+	})
+	app.SetCameraDevices(camera.Device{ID: "front", Name: "Front", Facing: camera.FacingFront, Default: true})
+
+	var events []bool
+	var doneCalls int
+	var doneErr error
+	stop := camera.Frames(scope, camera.Options{
+		OnInterrupted: func(interrupted bool) {
+			events = append(events, interrupted)
+		},
+	}, func(camera.Frame) {}, func(err error) {
+		doneCalls++
+		doneErr = err
+	})
+	app.Settle()
+
+	app.SetCameraInterrupted(true)
+	app.SetCameraInterrupted(true) // duplicate state change is ignored
+	if !app.CameraStreaming() || doneCalls != 0 {
+		t.Fatalf("temporary interruption ended stream: streaming=%v doneCalls=%d err=%v", app.CameraStreaming(), doneCalls, doneErr)
+	}
+	if len(events) != 1 || !events[0] {
+		t.Fatalf("events after interrupt = %v, want [true]", events)
+	}
+
+	app.SetCameraInterrupted(false)
+	if !app.CameraStreaming() || doneCalls != 0 {
+		t.Fatalf("resume ended stream: streaming=%v doneCalls=%d", app.CameraStreaming(), doneCalls)
+	}
+	if len(events) != 2 || events[1] {
+		t.Fatalf("events after resume = %v, want [true false]", events)
+	}
+
+	stop()
+	app.Settle()
+	if app.CameraStreaming() || doneCalls != 1 || doneErr != nil {
+		t.Fatalf("stop after interruption: streaming=%v doneCalls=%d err=%v", app.CameraStreaming(), doneCalls, doneErr)
+	}
+}

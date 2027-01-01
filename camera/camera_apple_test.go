@@ -4,8 +4,11 @@ package camera
 
 import (
 	"errors"
+	"runtime"
 	"testing"
 	"time"
+
+	"github.com/ebitengine/purego/objc"
 
 	"github.com/nsgo-dev/nsgo/internal/driver"
 	"github.com/nsgo-dev/nsgo/internal/platform/privacy"
@@ -83,5 +86,32 @@ func TestAppleUndeclaredUsageReturnsDenied(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("Frames(nil) timed out")
+	}
+}
+
+func TestEnableAppleMultitaskingCamera(t *testing.T) {
+	if enableAppleMultitaskingCamera(0) {
+		t.Fatal("nil session enabled multitasking camera")
+	}
+	var supported, enabled bool
+	cls, err := objc.RegisterClass("NsgoTestMultitaskingCaptureSession", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
+		{Cmd: sel("isMultitaskingCameraAccessSupported"), Fn: func(objc.ID, objc.SEL) bool { return supported }},
+		{Cmd: sel("setMultitaskingCameraAccessEnabled:"), Fn: func(_ objc.ID, _ objc.SEL, v bool) { enabled = v }},
+	})
+	if err != nil {
+		cls = objc.GetClass("NsgoTestMultitaskingCaptureSession")
+	}
+	sess := objc.ID(cls).Send(sel("new"))
+	defer sess.Send(selRelease)
+
+	supported = false
+	if enableAppleMultitaskingCamera(sess) || enabled {
+		t.Fatalf("unsupported session enabled multitasking: enabled=%v", enabled)
+	}
+	supported = true
+	got := enableAppleMultitaskingCamera(sess)
+	want := runtime.GOOS == "ios"
+	if got != want || enabled != want {
+		t.Fatalf("supported session: got=%v enabled=%v, want %v", got, enabled, want)
 	}
 }

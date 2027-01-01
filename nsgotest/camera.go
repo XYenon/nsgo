@@ -13,17 +13,18 @@ import (
 )
 
 type fakeCameraSession struct {
-	device    camera.Device
-	opts      camera.Options
-	width     int
-	height    int
-	format    camera.PixelFormat
-	frameStep time.Duration
-	frames    int
-	lastTS    time.Duration
-	onFrame   func(camera.Frame)
-	done      func(error)
-	closed    bool
+	device      camera.Device
+	opts        camera.Options
+	width       int
+	height      int
+	format      camera.PixelFormat
+	frameStep   time.Duration
+	frames      int
+	lastTS      time.Duration
+	onFrame     func(camera.Frame)
+	done        func(error)
+	interrupted bool
+	closed      bool
 }
 
 type fakeCamera struct {
@@ -300,6 +301,21 @@ func (f *fakeCamera) interrupt(err error) {
 	}
 }
 
+func (f *fakeCamera) setInterrupted(interrupted bool) {
+	f.mu.Lock()
+	s := f.active
+	if s == nil || s.closed || s.interrupted == interrupted {
+		f.mu.Unlock()
+		return
+	}
+	s.interrupted = interrupted
+	cb := s.opts.OnInterrupted
+	f.mu.Unlock()
+	if cb != nil {
+		cb(interrupted)
+	}
+}
+
 func (a *App) cameraRoot() *App {
 	if a.owner != nil {
 		return a.owner
@@ -353,6 +369,16 @@ func (a *App) InterruptCamera(err error) {
 	a.t.Helper()
 	r := a.cameraRoot()
 	r.camera.interrupt(err)
+	a.Settle()
+}
+
+// SetCameraInterrupted simulates a temporary system camera interruption
+// (such as iOS backgrounding without multitasking camera access) or its end,
+// invoking Options.OnInterrupted without stopping the session.
+func (a *App) SetCameraInterrupted(interrupted bool) {
+	a.t.Helper()
+	r := a.cameraRoot()
+	r.camera.setInterrupted(interrupted)
 	a.Settle()
 }
 

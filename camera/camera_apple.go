@@ -97,6 +97,8 @@ var appleCam struct {
 	avDeviceExternal             objc.ID
 	avNoteRuntimeError           objc.ID
 	avNoteWasInterrupted         objc.ID
+	avNoteInterruptionEnded      objc.ID
+	avInterruptionReasonKey      objc.ID
 	avNoteDeviceWasDisconnected  objc.ID
 	avCaptureSessionPreset1280   objc.ID
 	avCaptureSessionPreset640    objc.ID
@@ -178,6 +180,8 @@ func loadAppleCamera() bool {
 		}
 		appleCam.avNoteRuntimeError = globalObjCID(avf, "AVCaptureSessionRuntimeErrorNotification")
 		appleCam.avNoteWasInterrupted = globalObjCID(avf, "AVCaptureSessionWasInterruptedNotification")
+		appleCam.avNoteInterruptionEnded = globalObjCID(avf, "AVCaptureSessionInterruptionEndedNotification")
+		appleCam.avInterruptionReasonKey = globalObjCID(avf, "AVCaptureSessionInterruptionReasonKey")
 		appleCam.avNoteDeviceWasDisconnected = globalObjCID(avf, "AVCaptureDeviceWasDisconnectedNotification")
 		appleCam.avCaptureSessionPreset1280 = globalObjCID(avf, "AVCaptureSessionPreset1280x720")
 		appleCam.avCaptureSessionPreset640 = globalObjCID(avf, "AVCaptureSessionPreset640x480")
@@ -417,6 +421,7 @@ type appleCameraSession struct {
 	runMu       sync.Mutex
 	stopped     bool
 	finished    bool
+	interrupted bool
 	session     objc.ID
 	output      objc.ID
 	delegate    objc.ID
@@ -512,6 +517,7 @@ func (s *appleCameraSession) start() {
 		configureAppleOutputFormat(output, s.opts.Format)
 		session.Send(sel("addOutput:"), output)
 		configureAppleDeviceFormat(dev, session, s.opts)
+		enableAppleMultitaskingCamera(session)
 		session.Send(sel("commitConfiguration"))
 
 		delegate := objc.ID(appleCam.delegateClass).Send(sel("new"))
@@ -550,15 +556,18 @@ func (s *appleCameraSession) start() {
 
 		session.Send(sel("startRunning"))
 		running := objc.Send[bool](session, sel("isRunning"))
+		interrupted := responds(session, "isInterrupted") && objc.Send[bool](session, sel("isInterrupted"))
 		session.Send(selRelease)
 		s.runMu.Unlock()
-		if !running {
+		if appleCameraStartFailed(running, interrupted, runtime.GOOS == "ios") {
 			s.mu.Lock()
 			wasStopped := s.stopped
 			s.mu.Unlock()
 			if !wasStopped {
 				s.teardown(errors.New("camera: capture session failed to start"))
 			}
+		} else if interrupted && appleCameraInterruptionIsTemporary(runtime.GOOS == "ios") {
+			s.setInterrupted(true)
 		}
 	})
 }
@@ -697,18 +706,49 @@ func applyApplePresetFallback(session objc.ID, o Options) {
 	}
 }
 
+// enableAppleMultitaskingCamera enables multitasking camera access on iOS 16+
+// whenever the capture session supports it (iPad Stage Manager, iOS 18+ VoIP
+// apps, or apps carrying the multitasking-camera-access entitlement).
+func enableAppleMultitaskingCamera(session objc.ID) bool {
+	if runtime.GOOS != "ios" || session == 0 {
+		return false
+	}
+	if !responds(session, "isMultitaskingCameraAccessSupported") || !responds(session, "setMultitaskingCameraAccessEnabled:") {
+		return false
+	}
+	if !objc.Send[bool](session, sel("isMultitaskingCameraAccessSupported")) {
+		return false
+	}
+	session.Send(sel("setMultitaskingCameraAccessEnabled:"), true)
+	return true
+}
+
+func (s *appleCameraSession) setInterrupted(v bool) {
+	s.mu.Lock()
+	if s.stopped || s.finished || s.interrupted == v {
+		s.mu.Unlock()
+		return
+	}
+	s.interrupted = v
+	cb := s.opts.OnInterrupted
+	s.mu.Unlock()
+	if cb != nil {
+		cb(v)
+	}
+}
+
 func (s *appleCameraSession) installObservers(session, dev objc.ID) []objc.ID {
 	center := objc.ID(objc.GetClass("NSNotificationCenter")).Send(sel("defaultCenter"))
 	if center == 0 {
 		return nil
 	}
 	var tokens []objc.ID
-	add := func(name, obj objc.ID) {
+	add := func(name, obj objc.ID, fn func()) {
 		if name == 0 {
 			return
 		}
 		block := objcblock.New(func(_ objc.Block, _ objc.ID) {
-			go s.teardown(ErrInterrupted)
+			fn()
 		})
 		token := center.Send(sel("addObserverForName:object:queue:usingBlock:"), name, obj, objc.ID(0), block)
 		block.Release()
@@ -717,9 +757,15 @@ func (s *appleCameraSession) installObservers(session, dev objc.ID) []objc.ID {
 			tokens = append(tokens, token)
 		}
 	}
-	add(appleCam.avNoteRuntimeError, session)
-	add(appleCam.avNoteWasInterrupted, session)
-	add(appleCam.avNoteDeviceWasDisconnected, dev)
+	fatal := func() { go s.teardown(ErrInterrupted) }
+	add(appleCam.avNoteRuntimeError, session, fatal)
+	add(appleCam.avNoteDeviceWasDisconnected, dev, fatal)
+	if appleCameraInterruptionIsTemporary(runtime.GOOS == "ios") {
+		add(appleCam.avNoteWasInterrupted, session, func() { s.setInterrupted(true) })
+		add(appleCam.avNoteInterruptionEnded, session, func() { s.setInterrupted(false) })
+	} else {
+		add(appleCam.avNoteWasInterrupted, session, fatal)
+	}
 	return tokens
 }
 

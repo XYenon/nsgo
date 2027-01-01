@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -192,6 +193,11 @@ type Options struct {
 	Height int
 	FPS    int
 	Format PixelFormat
+	// OnInterrupted, when non-nil, is called on cx's engine goroutine when
+	// the system temporarily pauses capture (interrupted == true, for example
+	// while an iOS app is backgrounded or another app uses the camera) and
+	// when capture automatically resumes (interrupted == false).
+	OnInterrupted func(interrupted bool)
 }
 
 type testHost = driver.CameraTest[Device, Options, Frame]
@@ -249,10 +255,12 @@ func Frames(cx *core.Scope, o Options, frame func(Frame), done func(error)) (sto
 	if cx != nil && cx.Disposed() {
 		return func() {}
 	}
+	var closed atomic.Bool
 	var doneOnce sync.Once
 	var lc *captureLifecycle
 	finish := func(err error) {
 		doneOnce.Do(func() {
+			closed.Store(true)
 			if lc != nil {
 				lc.detach()
 			}
@@ -260,6 +268,18 @@ func Frames(cx *core.Scope, o Options, frame func(Frame), done func(error)) (sto
 				deliver(cx, func() { done(err) })
 			}
 		})
+	}
+	if cb := o.OnInterrupted; cb != nil {
+		o.OnInterrupted = func(interrupted bool) {
+			if closed.Load() {
+				return
+			}
+			deliver(cx, func() {
+				if !closed.Load() {
+					cb(interrupted)
+				}
+			})
+		}
 	}
 	if frame == nil {
 		finish(fmt.Errorf("%w: frame callback is required", ErrInvalidOptions))
