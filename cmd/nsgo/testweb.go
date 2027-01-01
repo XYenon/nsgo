@@ -64,6 +64,7 @@ const webTestPage = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html, body { margin: 0; height: 100%; }</style>
+<script src="nsgo-fs.js"></script>
 <script src="wasm_exec.js"></script>
 </head>
 <body>
@@ -75,6 +76,7 @@ const go = new Go();
 go.argv = ["test"].concat(JSON.parse(query.get("args") || "[]"));
 go.env = JSON.parse(query.get("env") || "{}");
 go.env.NSGO_BASE = new URL(".", document.baseURI).href;
+if (globalThis.fs?.nsgo) Object.assign(go.env, { NSGO_DATA_DIR: "/data", NSGO_CACHE_DIR: "/cache" });
 go.exit = (code) => nsgoTest(JSON.stringify({ op: "exit", code }));
 const mark = (name) => {
   const entry = performance.mark?.(name);

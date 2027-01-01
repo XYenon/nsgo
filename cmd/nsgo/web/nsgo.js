@@ -136,6 +136,8 @@ export async function mount(element, url, options = {}) {
     const config = options.config ?? (await (await fetch(base)).json());
     const at = (name) => new URL(name, base).href;
     const descriptorURL = url != null ? base.href : at("nsgo.json");
+    // nsgo-fs.js gives Go's os its files before wasm_exec.js puts in its stand-in.
+    if (config.fs && !globalThis.fs) await loadScript(at(config.fs));
     if (typeof globalThis.Go !== "function") await loadScript(at(config.exec));
     const hostModule = options.host === undefined && config.host ? await import(at(config.host)) : null;
     const onProgress = options.onProgress ?? hostModule?.onProgress;
@@ -334,6 +336,8 @@ async function runApp(element, at, config, descriptorURL, options, hostModule, p
       if (k.startsWith("nsgo-")) go.argv.push(v === "" ? `--${k}` : `--${k}=${v}`);
     }
     go.env = { NSGO_BASE: at(".") };
+    // The directories of Go's os, in the origin private file system (nsgo-fs.js).
+    if (globalThis.fs?.nsgo) Object.assign(go.env, { NSGO_DATA_DIR: "/data", NSGO_CACHE_DIR: "/cache" });
     if (config.storage) go.env.NSGO_WEB_STORAGE = config.storage;
     if (bridged) go.env.NSGO_HOST = key;
     if (element) {

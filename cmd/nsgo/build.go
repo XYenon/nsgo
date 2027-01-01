@@ -2180,6 +2180,9 @@ func buildWeb(ctx context.Context, p *project, dir string, dev bool) error {
 	if app.Worker, err = write("nsgo-worker.js", workerJS); err != nil {
 		return err
 	}
+	if app.FS, err = write("nsgo-fs.js", fsWorkerJS); err != nil {
+		return err
+	}
 	// The plugins' files are named as the site serves them; the realm's
 	// scripts are the page's files, so a Content-Security-Policy needs no
 	// 'unsafe-eval' (docs/architecture/tool.md#plugins).
@@ -2489,6 +2492,7 @@ type webApp struct {
 	WasmChunks     *webWasmChunks `json:"wasmChunks,omitempty"`
 	Exec           string         `json:"exec"`
 	Worker         string         `json:"worker,omitempty"`
+	FS             string         `json:"fs,omitempty"`
 	Loader         string         `json:"loader"`
 	Host           string         `json:"host,omitempty"`
 	Storage        string         `json:"storage,omitempty"`
@@ -2517,6 +2521,13 @@ var loaderJS = slices.Concat(loaderSource, []byte("\n"), atlasJS)
 //
 //go:embed web/worker.js
 var workerJS []byte
+
+// fsWorkerJS is nsgo-fs.js, the worker that keeps the files of Go's os on
+// the web in the origin private file system, for the page's globalThis.fs
+// (installFS in web/nsgo.js).
+//
+//go:embed web/fs.js
+var fsWorkerJS []byte
 
 // webHost reads nsgo.yaml's host module, which must be inside the app's
 // directory once symbolic links are resolved.

@@ -41,8 +41,9 @@ func Resolve(goos, id string, env func(string) string) Dirs {
 // ignored where relative, as the XDG Base Directory specification requires),
 // each with a directory named by id, or "default" when id names no safe
 // directory. Android's runtime supplies the app's data and cache directories
-// via NSGO_DATA_DIR and NSGO_CACHE_DIR. On iOS, watchOS and Android, logs go in
-// the data directory. All are "" on js and wasip1.
+// via NSGO_DATA_DIR and NSGO_CACHE_DIR, as the web's loader does where
+// nsgo-fs.js keeps Go's files. On iOS, watchOS, Android and the web, logs go in
+// the data directory. All are "" on wasip1, and on the web without that.
 func Base(goos, id string, env func(string) string) (data, cache, logs string) {
 	home := env("HOME")
 	under := func(dir, rest string) string {
@@ -52,10 +53,10 @@ func Base(goos, id string, env func(string) string) (data, cache, logs string) {
 		return filepath.Join(dir, rest)
 	}
 	switch goos {
-	case "android":
+	case "android", "js":
 		data, cache = env("NSGO_DATA_DIR"), env("NSGO_CACHE_DIR")
 		return data, cache, under(data, "logs")
-	case "js", "wasip1":
+	case "wasip1":
 		return "", "", ""
 	case "darwin", "ios":
 		data, cache = under(home, "Library/Application Support"), under(home, "Library/Caches")

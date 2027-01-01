@@ -207,6 +207,21 @@ func TestResolve(t *testing.T) {
 			want: Dirs{},
 		},
 		{
+			name: "js_with_nsgo_fs",
+			goos: "js",
+			id:   "dev.app",
+			env: map[string]string{
+				"NSGO_DATA_DIR":  "/data",
+				"NSGO_CACHE_DIR": "/cache",
+			},
+			want: Dirs{
+				Data:   "/data",
+				Cache:  "/cache",
+				Logs:   "/data/logs",
+				Config: "/data",
+			},
+		},
+		{
 			name: "wasip1",
 			goos: "wasip1",
 			id:   "dev.app",
