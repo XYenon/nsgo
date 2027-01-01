@@ -167,4 +167,20 @@ func TestWorkerSharesFiles(t *testing.T) {
 	if got, err := os.ReadFile(name + ".worker"); err != nil || string(got) != "from the page!" {
 		t.Fatalf("the page read %q, %v from the worker's file", got, err)
 	}
+	// The worker found the directory before: it finds the one made again.
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, []byte("again"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Post([]byte(name)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := receive(t, p); string(got) != "again" {
+		t.Fatalf("the worker read %q from the directory made again", got)
+	}
 }
