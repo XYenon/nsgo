@@ -3,7 +3,11 @@ import android.app.*;
 import android.content.pm.*;
 import android.media.AudioManager;
 public class Context {
+    public static final int RECEIVER_NOT_EXPORTED = 4;
     public static boolean permission = true, refuseService;
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f) { return null; }
+    public Intent registerReceiver(BroadcastReceiver r, IntentFilter f, int flags) { return null; }
+    public void unregisterReceiver(BroadcastReceiver r) {}
     public Context getApplicationContext() { return this; }
     public int checkSelfPermission(String name) { return permission ? PackageManager.PERMISSION_GRANTED : -1; }
     public PackageManager getPackageManager() { return new PackageManager(); }

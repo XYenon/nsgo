@@ -23,6 +23,7 @@ type fakeVoiceSession struct {
 	closed          bool
 	muted           bool
 	route           voice.OutputRoute
+	notification    *voice.Notification
 	captureFrames   int64
 	renderFrames    int64
 	captureDrops    int64
@@ -75,6 +76,23 @@ func (s *fakeVoiceSession) Muted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.muted
+}
+
+func (s *fakeVoiceSession) SetNotification(n *voice.Notification) {
+	s.mu.Lock()
+	s.notification = cloneVoiceNotification(n)
+	s.mu.Unlock()
+}
+
+func cloneVoiceNotification(n *voice.Notification) *voice.Notification {
+	if n == nil {
+		return nil
+	}
+	cp := *n
+	if len(n.Actions) > 0 {
+		cp.Actions = append([]voice.NotificationAction(nil), n.Actions...)
+	}
+	return &cp
 }
 
 func (s *fakeVoiceSession) SetOutputRoute(route voice.OutputRoute) error {
@@ -183,6 +201,7 @@ func (f *fakeVoice) open(cfg voice.Config, onInterrupt func(error), onRouteChang
 		onInterrupt:   onInterrupt,
 		onRouteChange: onRouteChange,
 		route:         cfg.Route,
+		notification:  cloneVoiceNotification(cfg.Notification),
 		latency:       cfg.FrameDuration,
 		fmt: voice.Format{
 			SampleRate: cfg.SampleRate,
@@ -439,6 +458,43 @@ func (a *App) ChangeVoiceRoute(change core.AudioRouteChange) {
 	s.mu.Unlock()
 	if !closed && cb != nil {
 		cb(driver.AudioRouteChange(change))
+	}
+	a.Settle()
+}
+
+// VoiceNotification returns a copy of the ongoing call notification currently
+// set on this app's active voice session, or nil if none.
+func (a *App) VoiceNotification() *voice.Notification {
+	a.t.Helper()
+	r := a.voiceRoot()
+	r.voice.mu.Lock()
+	s := r.voice.session
+	r.voice.mu.Unlock()
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cloneVoiceNotification(s.notification)
+}
+
+// TriggerVoiceNotificationAction simulates tapping an action button (or
+// "return" for the notification body) on this app's open voice session.
+func (a *App) TriggerVoiceNotificationAction(actionID string) {
+	a.t.Helper()
+	r := a.voiceRoot()
+	r.voice.mu.Lock()
+	s := r.voice.session
+	r.voice.mu.Unlock()
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	closed := s.closed
+	cb := s.cfg.OnNotificationAction
+	s.mu.Unlock()
+	if !closed && cb != nil {
+		cb(actionID)
 	}
 	a.Settle()
 }

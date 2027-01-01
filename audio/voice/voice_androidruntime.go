@@ -22,20 +22,49 @@ const (
 	androidCaptureQueueCap = 16 // bounded ~320 ms at 20 ms frames; head-drop oldest on overflow
 )
 
+type androidVoiceNotificationAction struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
+type androidVoiceNotification struct {
+	Title   string                           `json:"title,omitempty"`
+	Text    string                           `json:"text,omitempty"`
+	Actions []androidVoiceNotificationAction `json:"actions,omitempty"`
+}
+
+func toAndroidVoiceNotification(n *Notification) *androidVoiceNotification {
+	if n == nil {
+		return nil
+	}
+	out := &androidVoiceNotification{
+		Title: n.Title,
+		Text:  n.Text,
+	}
+	if len(n.Actions) > 0 {
+		out.Actions = make([]androidVoiceNotificationAction, len(n.Actions))
+		for i, a := range n.Actions {
+			out.Actions[i] = androidVoiceNotificationAction{ID: a.ID, Title: a.Title}
+		}
+	}
+	return out
+}
+
 type androidVoiceCmd struct {
-	Op           string `json:"op"`
-	ID           uint64 `json:"id"`
-	Req          uint64 `json:"req,omitempty"`
-	Rate         int    `json:"rate,omitempty"`
-	Channels     int    `json:"channels,omitempty"`
-	FrameSize    int    `json:"frameSize,omitempty"`
-	InputDevice  string `json:"inputDevice,omitempty"`
-	OutputDevice string `json:"outputDevice,omitempty"`
-	Route        int    `json:"route,omitempty"`
-	AEC          bool   `json:"aec,omitempty"`
-	NS           bool   `json:"ns,omitempty"`
-	AGC          bool   `json:"agc,omitempty"`
-	Muted        bool   `json:"muted,omitempty"`
+	Op           string                    `json:"op"`
+	ID           uint64                    `json:"id"`
+	Req          uint64                    `json:"req,omitempty"`
+	Rate         int                       `json:"rate,omitempty"`
+	Channels     int                       `json:"channels,omitempty"`
+	FrameSize    int                       `json:"frameSize,omitempty"`
+	InputDevice  string                    `json:"inputDevice,omitempty"`
+	OutputDevice string                    `json:"outputDevice,omitempty"`
+	Route        int                       `json:"route,omitempty"`
+	AEC          bool                      `json:"aec,omitempty"`
+	NS           bool                      `json:"ns,omitempty"`
+	AGC          bool                      `json:"agc,omitempty"`
+	Muted        bool                      `json:"muted,omitempty"`
+	Notification *androidVoiceNotification `json:"notification,omitempty"`
 }
 
 type androidVoiceReport struct {
@@ -50,6 +79,7 @@ type androidVoiceReport struct {
 	AGC       bool   `json:"agc"`
 	LatencyMs int    `json:"latencyMs"`
 	Change    int    `json:"change"`
+	Action    string `json:"action"`
 	Error     string `json:"error"`
 	Detail    string `json:"detail"`
 }
@@ -179,6 +209,10 @@ func handleAndroidVoiceReport(payload []byte) {
 			}
 			go s.onRouteChange(ch)
 		}
+	case "notification_action":
+		if s.cfg.OnNotificationAction != nil && rep.Action != "" {
+			go s.cfg.OnNotificationAction(rep.Action)
+		}
 	}
 }
 
@@ -251,6 +285,7 @@ func platformOpen(cfg Config, onInterrupt func(error), onRouteChange func(driver
 		AEC:          req.EchoCancellation,
 		NS:           req.NoiseSuppression,
 		AGC:          req.AutoGainControl,
+		Notification: toAndroidVoiceNotification(cfg.Notification),
 	})
 
 	rep := <-s.openCh
@@ -438,6 +473,19 @@ func (s *androidVoiceSession) SetMuted(muted bool) {
 }
 
 func (s *androidVoiceSession) Muted() bool { return s.muted.Load() }
+
+func (s *androidVoiceSession) SetNotification(n *Notification) {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	if !closed {
+		sendAndroidVoiceJSON(androidVoiceCmd{
+			Op:           "notification",
+			ID:           s.id,
+			Notification: toAndroidVoiceNotification(n),
+		})
+	}
+}
 
 func (s *androidVoiceSession) SetOutputRoute(route OutputRoute) error {
 	s.mu.Lock()

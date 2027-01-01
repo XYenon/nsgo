@@ -5,4 +5,5 @@ public final class NotificationManager {
     private NotificationChannel channel;
     public NotificationChannel getNotificationChannel(String id) { return channel; }
     public void createNotificationChannel(NotificationChannel c) { channel = c; }
+    public void notify(int id, Notification n) {}
 }

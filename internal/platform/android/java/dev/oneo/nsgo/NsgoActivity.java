@@ -125,6 +125,9 @@ public class NsgoActivity extends Activity {
         if (id != null) ConversationNotifications.cleanSummaries(this, "");
         view.notificationPressed(id);
         view.liveActionPressed(intent);
+        if (intent.getBooleanExtra(RecordingService.EXTRA_VOICE_RETURN, false)) {
+            RecordingService.notifyVoiceReturn();
+        }
     }
 
     private static boolean isShare(String action) {

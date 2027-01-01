@@ -191,6 +191,45 @@ type Config struct {
 	// device set changes (for example headphones unplugged or Bluetooth headset
 	// connected).
 	OnRouteChange func(RouteChange)
+
+	// Notification customizes the ongoing foreground call notification shown
+	// while the session runs on Android. Ignored on platforms without one.
+	Notification *Notification
+
+	// OnNotificationAction runs on cx's engine goroutine when the user taps an
+	// action button on the ongoing call notification, or "return" when tapping
+	// the notification body.
+	OnNotificationAction func(actionID string)
+}
+
+// NotificationAction describes an action button on the ongoing call
+// notification shown while a voice session runs on Android.
+type NotificationAction struct {
+	ID    string
+	Title string
+}
+
+// Notification configures the ongoing foreground notification for an active
+// voice session on Android. Leaving Title and Text empty uses the platform default.
+type Notification struct {
+	Title   string
+	Text    string
+	Actions []NotificationAction
+}
+
+func cloneNotification(n *Notification) *Notification {
+	if n == nil {
+		return nil
+	}
+	cp := *n
+	if len(n.Actions) > 0 {
+		cp.Actions = append([]NotificationAction(nil), n.Actions...)
+	}
+	return &cp
+}
+
+type notificationBackend interface {
+	SetNotification(*Notification)
 }
 
 func (c Config) requestedProcessing() Processing {
@@ -342,6 +381,19 @@ func Open(cx *core.Scope, cfg Config) (*Session, error) {
 			}
 		})
 	}
+	norm.Notification = cloneNotification(norm.Notification)
+	if origAction := norm.OnNotificationAction; origAction != nil {
+		norm.OnNotificationAction = func(actionID string) {
+			if s.closed.Load() || actionID == "" {
+				return
+			}
+			deliver(cx, func() {
+				if !s.closed.Load() {
+					origAction(actionID)
+				}
+			})
+		}
+	}
 
 	var backend voiceBackend
 	if h := boundHost(cx); h != nil {
@@ -439,6 +491,17 @@ func (s *Session) SetOutputRoute(route OutputRoute) error {
 		return fmt.Errorf("%w: unknown output route %d", ErrInvalidConfig, route)
 	}
 	return s.backend.SetOutputRoute(route)
+}
+
+// SetNotification updates the ongoing foreground notification shown while the
+// session runs on Android. No-op on platforms without one.
+func (s *Session) SetNotification(n *Notification) {
+	if s == nil || s.closed.Load() {
+		return
+	}
+	if nb, ok := s.backend.(notificationBackend); ok {
+		nb.SetNotification(cloneNotification(n))
+	}
 }
 
 // Stats returns a snapshot of real-time counters and estimated latency.

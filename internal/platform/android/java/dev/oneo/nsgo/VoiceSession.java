@@ -24,6 +24,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -128,6 +129,9 @@ final class VoiceSession {
             case "route":
                 setRoute(owner, id, cmd.optLong("req"), cmd.optInt("route"));
                 break;
+            case "notification":
+                setNotification(owner, id, parseNotification(cmd.optJSONObject("notification")));
+                break;
             default:
         }
     }
@@ -187,6 +191,7 @@ final class VoiceSession {
                 }
             }
             if (shouldAsk) {
+                if (act instanceof NsgoActivity) ((NsgoActivity) act).notifyPermissionRequest();
                 act.requestPermissions(new String[]{RecordingService.PERMISSION}, PERMISSION_REQUEST);
             }
         });
@@ -227,8 +232,9 @@ final class VoiceSession {
         boolean wantNS = cmd.optBoolean("ns", true);
         boolean wantAGC = cmd.optBoolean("agc", true);
 
+        RecordingService.VoiceNotification notif = parseNotification(cmd.optJSONObject("notification"));
         Duplex duplex = new Duplex(appContext, owner, id, rate, channels, frameSize,
-                inputDev, outputDev, route, wantAEC, wantNS, wantAGC);
+                inputDev, outputDev, route, wantAEC, wantNS, wantAGC, notif);
         try {
             duplex.initialize();
         } catch (Throwable t) {
@@ -328,6 +334,37 @@ final class VoiceSession {
         sendControl(owner, reply);
     }
 
+    private static void setNotification(NsgoEngine owner, long id, RecordingService.VoiceNotification notif) {
+        Duplex d;
+        synchronized (LOCK) {
+            d = activeSession;
+        }
+        if (d != null && d.owner == owner && d.id == id) {
+            d.setNotification(notif);
+        }
+    }
+
+    private static RecordingService.VoiceNotification parseNotification(JSONObject obj) {
+        if (obj == null) return null;
+        String title = obj.optString("title", "");
+        String text = obj.optString("text", "");
+        ArrayList<RecordingService.VoiceAction> actions = new ArrayList<>();
+        JSONArray arr = obj.optJSONArray("actions");
+        if (arr != null) {
+            int limit = Math.min(arr.length(), 3);
+            for (int i = 0; i < limit; i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null) continue;
+                String aid = item.optString("id", "");
+                String atitle = item.optString("title", "");
+                if (!aid.isEmpty() && !atitle.isEmpty()) {
+                    actions.add(new RecordingService.VoiceAction(aid, atitle));
+                }
+            }
+        }
+        return new RecordingService.VoiceNotification(title, text, actions);
+    }
+
     private static final class Duplex {
         final Context context;
         final NsgoEngine owner;
@@ -366,6 +403,7 @@ final class VoiceSession {
         private Thread renderThread;
         private boolean holdsCommMode;
         private boolean holdsForeground;
+        private RecordingService.VoiceNotification notification;
         private AudioFocusRequest focusRequest;
         private AudioDeviceCallback deviceCallback;
         private BroadcastReceiver noisyReceiver;
@@ -373,7 +411,9 @@ final class VoiceSession {
 
         Duplex(Context context, NsgoEngine owner, long id, int rate, int channels, int frameSize,
                 AudioDeviceInfo inputDevice, AudioDeviceInfo outputDevice, int route,
-                boolean wantAEC, boolean wantNS, boolean wantAGC) {
+                boolean wantAEC, boolean wantNS, boolean wantAGC,
+                RecordingService.VoiceNotification notification) {
+            this.notification = notification;
             this.context = context;
             this.owner = owner;
             this.id = id;
@@ -540,7 +580,7 @@ final class VoiceSession {
             synchronized (stateLock) {
                 if (destroyed || running) return;
                 if (RecordingService.declared(context)) {
-                    RecordingService.acquireVoiceForeground(context);
+                    RecordingService.acquireVoiceForeground(context, notification, this::onNotificationAction);
                     holdsForeground = true;
                 }
                 Audio.acquireCommunicationMode(context);
@@ -562,6 +602,20 @@ final class VoiceSession {
                 senderThread.start();
                 renderThread.start();
             }
+        }
+
+        void setNotification(RecordingService.VoiceNotification next) {
+            synchronized (stateLock) {
+                notification = next;
+                if (holdsForeground) {
+                    RecordingService.updateVoiceNotification(context, next);
+                }
+            }
+        }
+
+        private void onNotificationAction(String action) {
+            if (destroyed || action == null || action.isEmpty()) return;
+            sendControl(owner, controlJson("notification_action", id).put("action", action));
         }
 
         void pause() {

@@ -5,9 +5,11 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.media.AudioDeviceInfo;
@@ -29,6 +31,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -43,7 +46,32 @@ import org.json.JSONObject;
 public final class RecordingService extends Service {
     private static final String TAG = "nsgo";
     private static final String CHANNEL = "nsgo.recording";
+    private static final String CALL_CHANNEL = "nsgo.call";
     private static final int NOTIFICATION = 0x6e7372;
+    static final String EXTRA_VOICE_RETURN = "dev.oneo.nsgo.voice.return";
+    private static final String EXTRA_VOICE_ACTION = "dev.oneo.nsgo.voice.action";
+
+    static final class VoiceAction {
+        final String id;
+        final String title;
+
+        VoiceAction(String id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    static final class VoiceNotification {
+        final String title;
+        final String text;
+        final List<VoiceAction> actions;
+
+        VoiceNotification(String title, String text, List<VoiceAction> actions) {
+            this.title = title == null ? "" : title;
+            this.text = text == null ? "" : text;
+            this.actions = actions == null ? new ArrayList<>() : new ArrayList<>(actions);
+        }
+    }
     static final String PERMISSION = "android.permission.RECORD_AUDIO";
     /** The request code of RECORD_AUDIO's prompt, which asks for POST_NOTIFICATIONS too where the service's notification needs it. */
     static final int PERMISSION_REQUEST = 0x6e7b;
@@ -62,6 +90,10 @@ public final class RecordingService extends Service {
     private static Recorder current;
     private static Capture currentCapture;
     private static boolean voiceForegroundHeld;
+    private static VoiceNotification voiceNotification;
+    private static Consumer<String> voiceActionHandler;
+    private static BroadcastReceiver voiceActionReceiver;
+    private static Context voiceActionContext;
     private static RecordingService service;
     private static NsgoEngine heir;
     /** Keep owners until their senders have delivered every terminal report. */
@@ -331,11 +363,81 @@ public final class RecordingService extends Service {
         }
     }
 
+    private static String voiceActionIntentName(Context context) {
+        return context.getPackageName() + ".nsgo.VOICE_ACTION";
+    }
+
+    private static void ensureVoiceActionReceiver(Context context) {
+        if (context == null) return;
+        Context app = context.getApplicationContext();
+        synchronized (RecordingService.class) {
+            if (voiceActionReceiver != null) return;
+            final String actionName = voiceActionIntentName(app);
+            BroadcastReceiver r = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context ctx, Intent intent) {
+                    if (intent == null || !actionName.equals(intent.getAction())) return;
+                    String id = intent.getStringExtra(EXTRA_VOICE_ACTION);
+                    if (id == null || id.isEmpty()) return;
+                    dispatchVoiceAction(id);
+                }
+            };
+            IntentFilter filter = new IntentFilter(actionName);
+            if (Build.VERSION.SDK_INT >= 33) {
+                app.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                app.registerReceiver(r, filter);
+            }
+            voiceActionReceiver = r;
+            voiceActionContext = app;
+        }
+    }
+
+    private static void unregisterVoiceActionReceiver() {
+        BroadcastReceiver r;
+        Context app;
+        synchronized (RecordingService.class) {
+            r = voiceActionReceiver;
+            app = voiceActionContext;
+            voiceActionReceiver = null;
+            voiceActionContext = null;
+        }
+        if (r != null && app != null) {
+            try {
+                app.unregisterReceiver(r);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+    }
+
+    private static void dispatchVoiceAction(String actionId) {
+        Consumer<String> cb;
+        synchronized (RecordingService.class) {
+            cb = voiceActionHandler;
+        }
+        if (cb != null) cb.accept(actionId);
+    }
+
+    /** Called by NsgoActivity when the user taps the ongoing call notification body. */
+    static void notifyVoiceReturn() {
+        dispatchVoiceAction("return");
+    }
+
     /** Keeps RecordingService in microphone foreground mode for an active audio/voice call when declared in the manifest. */
     static void acquireVoiceForeground(Context context) {
+        acquireVoiceForeground(context, null, null);
+    }
+
+    /** Keeps RecordingService in microphone foreground mode with an optional call notification and action callback. */
+    static void acquireVoiceForeground(Context context, VoiceNotification notif, Consumer<String> onAction) {
         if (context == null || !declared(context)) return;
         synchronized (RecordingService.class) {
             voiceForegroundHeld = true;
+            voiceNotification = notif;
+            voiceActionHandler = onAction;
+        }
+        if (notif != null && !notif.actions.isEmpty()) {
+            ensureVoiceActionReceiver(context);
         }
         try {
             context.startForegroundService(new Intent(context, RecordingService.class));
@@ -344,13 +446,36 @@ public final class RecordingService extends Service {
         }
     }
 
+    /** Updates the ongoing call foreground notification in place while audio/voice holds the service. */
+    static void updateVoiceNotification(Context context, VoiceNotification notif) {
+        RecordingService s;
+        boolean held;
+        synchronized (RecordingService.class) {
+            voiceNotification = notif;
+            held = voiceForegroundHeld && current == null;
+            s = service;
+        }
+        if (notif != null && !notif.actions.isEmpty()) {
+            ensureVoiceActionReceiver(context);
+        }
+        if (held && s != null) {
+            NotificationManager manager = s.getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.notify(NOTIFICATION, s.notification());
+            }
+        }
+    }
+
     /** Releases the microphone foreground-service hold taken by audio/voice. */
     static void releaseVoiceForeground() {
         RecordingService s;
         synchronized (RecordingService.class) {
             voiceForegroundHeld = false;
+            voiceNotification = null;
+            voiceActionHandler = null;
             s = (current == null) ? service : null;
         }
+        unregisterVoiceActionReceiver();
         if (s != null) {
             s.idle();
         }
@@ -388,12 +513,55 @@ public final class RecordingService extends Service {
     }
 
     private Notification notification() {
+        VoiceNotification callNotif;
+        boolean forCall;
+        synchronized (RecordingService.class) {
+            forCall = current == null && voiceForegroundHeld && voiceNotification != null;
+            callNotif = voiceNotification;
+        }
         NotificationManager manager = getSystemService(NotificationManager.class);
+        int icon = getApplicationInfo().icon;
+        if (icon == 0) icon = android.R.drawable.ic_btn_speak_now;
+        if (forCall) {
+            if (manager.getNotificationChannel(CALL_CHANNEL) == null) {
+                manager.createNotificationChannel(new NotificationChannel(CALL_CHANNEL, "Calls", NotificationManager.IMPORTANCE_LOW));
+            }
+            CharSequence title = callNotif.title.isEmpty()
+                    ? getApplicationInfo().loadLabel(getPackageManager())
+                    : callNotif.title;
+            CharSequence text = callNotif.text.isEmpty() ? "In call" : callNotif.text;
+            Notification.Builder b = new Notification.Builder(this, CALL_CHANNEL)
+                    .setSmallIcon(icon)
+                    .setContentTitle(title)
+                    .setContentText(text)
+                    .setCategory(Notification.CATEGORY_CALL)
+                    .setOngoing(true)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC);
+            Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            if (launch != null) {
+                launch.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                launch.putExtra(EXTRA_VOICE_RETURN, true);
+                b.setContentIntent(PendingIntent.getActivity(this, 1, launch,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            }
+            String actionName = voiceActionIntentName(this);
+            int limit = Math.min(callNotif.actions.size(), 3);
+            for (int i = 0; i < limit; i++) {
+                VoiceAction act = callNotif.actions.get(i);
+                Intent actionIntent = new Intent(actionName)
+                        .setPackage(getPackageName())
+                        .putExtra(EXTRA_VOICE_ACTION, act.id);
+                PendingIntent pi = PendingIntent.getBroadcast(this, 100 + i, actionIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                b.addAction(new Notification.Action.Builder(0, act.title, pi).build());
+            }
+            if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+            return b.build();
+        }
         if (manager.getNotificationChannel(CHANNEL) == null) {
             manager.createNotificationChannel(new NotificationChannel(CHANNEL, "Recording", NotificationManager.IMPORTANCE_LOW));
         }
-        int icon = getApplicationInfo().icon;
-        if (icon == 0) icon = android.R.drawable.ic_btn_speak_now;
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(icon)
                 .setContentTitle(getApplicationInfo().loadLabel(getPackageManager()))
