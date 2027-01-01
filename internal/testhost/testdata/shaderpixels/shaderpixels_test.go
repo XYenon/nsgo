@@ -269,3 +269,65 @@ func Fragment(dst vec4, pos vec2) vec4 {
 
 	run(kageLut, []core.ImageSource{{Pixels: pal, Version: 1}}, false, true)
 }
+
+// TestStillShaderFillsItsViewAfterAResize shrinks and grows a shader that nothing else redraws and checks that its color reaches every corner of its new size.
+func TestStillShaderFillsItsViewAfterAResize(t *testing.T) {
+	target := nsgotest.Target()
+	if target == "" {
+		t.Skip("checks the native shader renderer")
+	}
+	program := core.MustCompileShader(`package main
+
+func Fragment(dst vec4, pos vec2) vec4 {
+	return vec4(0, 1, 0, 1)
+}
+`)
+	first := core.Size{Width: 220, Height: 180}
+	sizes := make(chan *core.Signal[core.Size], 1)
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		size := core.NewSignal(cx, first)
+		sizes <- size
+		return core.View{
+			Style: core.Style{Width: core.Pct(100), Height: core.Pct(100), Background: core.RGB(0xff00ff)},
+			Children: []core.Node{core.Shader{Program: program, TestID: "still", StyleFunc: func() core.Style {
+				s := size.Get()
+				return core.Style{Width: core.Pt(s.Width), Height: core.Pt(s.Height)}
+			}}},
+		}
+	}, nsgotest.Size(240, 200))
+	size := <-sizes
+	filled := func(s core.Size) (image.Point, color.Color, bool) {
+		img := app.Capture()
+		b, root := img.Bounds(), app.Find("id:still").Parent.Bounds()
+		at := app.Find("id:still").Bounds()
+		scale := float64(b.Dx()) / float64(root.Size.Width)
+		for _, p := range []core.Point{{X: 4, Y: 4}, {X: s.Width - 4, Y: 4}, {X: 4, Y: s.Height - 4}, {X: s.Width - 4, Y: s.Height - 4}} {
+			px := image.Pt(b.Min.X+int(float64(at.Origin.X+p.X)*scale), b.Min.Y+int(float64(at.Origin.Y+p.Y)*scale))
+			c := img.At(px.X, px.Y)
+			if r, g, bl, _ := c.RGBA(); g>>8 < 200 || r>>8 > 120 || bl>>8 > 120 {
+				return px, c, false
+			}
+		}
+		return image.Point{}, nil, true
+	}
+	wait := func(s core.Size, timeout time.Duration) {
+		t.Helper()
+		for deadline := time.Now().Add(timeout); ; time.Sleep(50 * time.Millisecond) {
+			at, got, ok := filled(s)
+			if ok {
+				return
+			}
+			if time.Now().After(deadline) {
+				app.Screenshot("still-shader")
+				t.Fatalf("a %vx%v shader leaves %v at %v", s.Width, s.Height, got, at)
+			}
+		}
+	}
+	// The first frame also waits for the shader's GL context and surface.
+	wait(first, 20*time.Second)
+	for _, s := range []core.Size{{Width: 180, Height: 140}, first, {Width: 150, Height: 112}} {
+		app.Post(func() { size.Set(s) })
+		app.Settle()
+		wait(s, 3*time.Second)
+	}
+}

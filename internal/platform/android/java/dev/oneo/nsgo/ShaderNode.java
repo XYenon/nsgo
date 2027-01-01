@@ -666,6 +666,12 @@ final class ShaderNode extends TextureView implements TextureView.SurfaceTexture
         if (leases != null) for (CanvasImages<CanvasNode.Picture>.Lease lease : leases) lease.close();
     }
 
+    /** The size along attribute of the buffer surface s draws its next frame into, or fallback where EGL does not say. */
+    private static int surfaceSize(EGLSurface s, int attribute, int fallback) {
+        int[] size = new int[1];
+        return EGL14.eglQuerySurface(display, s, attribute, size, 0) && size[0] > 0 ? size[0] : fallback;
+    }
+
     /** Draws the latest frame, on the GL thread. */
     private void render() {
         EGLSurface s;
@@ -719,12 +725,8 @@ final class ShaderNode extends TextureView implements TextureView.SurfaceTexture
             }
             deleteReleased();
             if (p.id == -1 && !link(p)) p.id = 0;
-            GLES30.glViewport(0, 0, w, h);
-            GLES30.glClearColor(0, 0, 0, 0);
-            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
             if (p.id > 0) {
                 GLES30.glUseProgram(p.id);
-                GLES30.glUniform1f(p.height, h);
                 for (int i = 0; i < p.images; i++) {
                     GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + i);
                     int t = 0;
@@ -761,13 +763,27 @@ final class ShaderNode extends TextureView implements TextureView.SurfaceTexture
                 GLES30.glBufferSubData(GLES30.GL_UNIFORM_BUFFER, 0, block.capacity(), block);
                 GLES30.glBindBufferBase(GLES30.GL_UNIFORM_BUFFER, 0, p.ubo);
                 GLES30.glBindVertexArray(p.vao);
-                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3);
             }
-            if (!EGL14.eglSwapBuffers(display, s)) {
-                if (EGL14.eglGetError() == EGL14.EGL_CONTEXT_LOST) {
-                    recreateContext();
+            // The first frame after a resize may still draw into a buffer of the old size, which the view stretches over its new one. It fills that buffer, and a second frame draws into one of the new size, as nothing else may redraw a still shader.
+            boolean resized = false;
+            do {
+                int bw = surfaceSize(s, EGL14.EGL_WIDTH, w), bh = surfaceSize(s, EGL14.EGL_HEIGHT, h);
+                GLES30.glViewport(0, 0, bw, bh);
+                GLES30.glClearColor(0, 0, 0, 0);
+                GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT);
+                if (p.id > 0) {
+                    GLES30.glUniform1f(p.height, bh);
+                    GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3);
                 }
-            } else if (inputs != null && p.id > 0 && shownGeneration != generation) {
+                if (!EGL14.eglSwapBuffers(display, s)) {
+                    if (EGL14.eglGetError() == EGL14.EGL_CONTEXT_LOST) {
+                        recreateContext();
+                    }
+                    return;
+                }
+                resized = !resized && (bw != w || bh != h);
+            } while (resized);
+            if (inputs != null && p.id > 0 && shownGeneration != generation) {
                 shownGeneration = generation;
                 post(() -> {
                     if (effectReady() && pictureShown != null) pictureShown.run();

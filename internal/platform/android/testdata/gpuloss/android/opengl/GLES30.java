@@ -332,5 +332,6 @@ public final class GLES30 {
     public static void glVertexAttribDivisor(int i, int d) {}
     public static void glVertexAttribIPointer(int i, int s, int t, int st, int off) {}
     public static void glVertexAttribPointer(int i, int s, int t, boolean n, int st, int off) {}
-    public static void glViewport(int x, int y, int w, int h) {}
+    public static int viewportWidth, viewportHeight;
+    public static void glViewport(int x, int y, int w, int h) { viewportWidth = w; viewportHeight = h; }
 }

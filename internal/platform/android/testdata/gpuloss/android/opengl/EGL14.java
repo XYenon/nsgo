@@ -1,5 +1,6 @@
 package android.opengl;
 
+import android.graphics.SurfaceTexture;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -82,6 +83,8 @@ public final class EGL14 {
         }
         createWindowSurfaceCount++;
         EGLSurface s = new EGLSurface(nextId++, display);
+        s.window = win instanceof SurfaceTexture ? (SurfaceTexture) win : null;
+        s.dequeue();
         liveSurfaces.add(s);
         return s;
     }
@@ -142,7 +145,15 @@ public final class EGL14 {
             return false;
         }
         swapSuccessCount++;
+        surface.present(GLES30.viewportWidth, GLES30.viewportHeight);
         lastError = EGL_SUCCESS;
+        return true;
+    }
+
+    /** The size of the buffer the next frame draws into, which a resize of the window leaves as it was; false for a window the check never sized. */
+    public static boolean eglQuerySurface(EGLDisplay display, EGLSurface surface, int attribute, int[] value, int offset) {
+        if (surface == null || surface.destroyed || surface.width <= 0 || surface.height <= 0) return false;
+        value[offset] = attribute == EGL_WIDTH ? surface.width : surface.height;
         return true;
     }
 

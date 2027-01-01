@@ -35,6 +35,11 @@ func TestAndroidGPUSurfaceSamples(t *testing.T) {
 	runGPUJavaCheck(t, "dev.oneo.nsgo.GpuSurfaceSamplesCheck")
 }
 
+// TestAndroidShaderFillsItsViewAfterAResize runs ShaderNode.java over surfaces whose first frame after a resize still draws into a buffer of the old size, and checks that a still shader ends on a frame of the new size that covers it.
+func TestAndroidShaderFillsItsViewAfterAResize(t *testing.T) {
+	runGPUJavaCheck(t, "dev.oneo.nsgo.ShaderResizeCheck")
+}
+
 // runGPUJavaCheck compiles ShaderNode.java, GpuView.java, Protocol.java and Exif.java with the testdata/gpuloss harness and runs class's main.
 func runGPUJavaCheck(t *testing.T, class string) {
 	javac, java := androidJDK(t)
