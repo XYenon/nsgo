@@ -24,3 +24,27 @@ func TestNsgoViewAreaAtAllowsSelectableLinkPressDown(t *testing.T) {
 		t.Error("NsgoView.areaAt must gate EVENT_PRESS_DOWN on !textCanSelect so selectable link TextNodes allow long-press selection")
 	}
 }
+
+// TestNsgoViewTouchesTakenCancelsSelectLater verifies that when a scroll view
+// takes or brakes a touch (e.g. stopping a decelerating fling), NsgoView
+// cancels any pending text-selection long-press timer even if no Go touch
+// listener is active.
+func TestNsgoViewTouchesTakenCancelsSelectLater(t *testing.T) {
+	testhost.RequireSource(t)
+	src, err := os.ReadFile(filepath.Join("java", "dev", "oneo", "nsgo", "NsgoView.java"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	java := string(src)
+	const sig = "private void touchesTaken() {"
+	start := strings.Index(java, sig)
+	if start < 0 {
+		t.Fatalf("missing %q in NsgoView.java", sig)
+	}
+	body := java[start:]
+	retIdx := strings.Index(body, "if (!touching || blockingNative) return;")
+	cancelIdx := strings.Index(body, "removeCallbacks(selectLater);")
+	if cancelIdx < 0 || (retIdx >= 0 && cancelIdx > retIdx) {
+		t.Error("NsgoView.touchesTaken must cancel selectLater before returning when !touching")
+	}
+}

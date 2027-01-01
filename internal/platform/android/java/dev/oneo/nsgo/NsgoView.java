@@ -5181,6 +5181,10 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
 
     /** A scroll view took the touches: the nodes hear them cancelled. */
     private void touchesTaken() {
+        if (selectLater != null) {
+            removeCallbacks(selectLater);
+            selectLater = null;
+        }
         if (heldGlass != null) releaseGlass(true);
         if (!touching || blockingNative) return;
         cancelViewDragLift();
