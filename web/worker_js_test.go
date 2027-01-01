@@ -13,8 +13,12 @@ import (
 	"github.com/nsgo-dev/nsgo/web"
 )
 
-// TestMain runs the echo worker when the tests start this module in one.
+// TestMain runs the echo or the files worker when the tests start this
+// module in one.
 func TestMain(m *testing.M) {
+	if web.WorkerRole() == "files" {
+		serveFiles()
+	}
 	if web.WorkerRole() == "echo" {
 		p := web.Parent()
 		for msg := range p.Messages() {

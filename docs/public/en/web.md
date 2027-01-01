@@ -141,10 +141,10 @@ func main() {
 
 ## Files
 
-Go's `os` keeps files in the origin private file system, under its directory `fs`: the loader gives the page `nsgo-fs.js`, which answers the calls of Go's `syscall` from a worker through sync access handles. The app's directories are `/data` and `/cache`, with logs in `/data/logs`.
+Go's `os` keeps files in the origin private file system, under its directory `fs`, through sync access handles. The loader gives the page `nsgo-fs.js`, whose worker answers the page's calls of Go's `syscall`; a worker of `web.StartWorker` answers its own, with the page's directories. The app's directories are `/data` and `/cache`, with logs in `/data/logs`.
 
 - A browser may clear the origin's storage as it clears the rest; `navigator.storage.persist()` asks it not to.
-- A file open in one tab cannot be opened in another: the call fails with `EBUSY`.
+- A file open in one tab or worker cannot be opened in another: the call fails with `EBUSY`.
 - A file cannot be removed or renamed while it is open.
 - Symbolic and hard links fail with `ENOSYS`; modes and owners are not kept.
 - In a browser without the origin private file system, every call fails as Go's own `wasm_exec.js` makes it fail, and the directories are `""`.

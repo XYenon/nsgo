@@ -1,31 +1,47 @@
 // nsgo-fs.js keeps the files of Go's os on the web, in the origin private
-// file system under its directory "fs". Loaded by the page before
-// wasm_exec.js, it puts in globalThis.fs, which sends each call of Node's fs
-// that Go's syscall makes to the same script started as a worker, at the
-// first call: files are kept through sync access handles, which only a
-// worker has. The worker runs one request at a time, in the order they came.
-// The page keeps a globalThis.fs it has already, and a browser without the
-// origin private file system keeps wasm_exec.js's stand-in, which fails
-// every call but the writes to fds 1 and 2.
+// file system under its directory "fs", through sync access handles. Loaded
+// before wasm_exec.js, it puts in globalThis.fs, whose calls are the ones of
+// Node's fs that Go's syscall makes. A worker, such as the one web.StartWorker
+// starts, answers them itself. The page cannot hold such a handle: its calls
+// go to this script started as the worker named "nsgo-fs" at the first call.
+// Calls are answered one at a time, in the order they came. A globalThis.fs
+// that is there already stays, and a browser without the origin private file
+// system keeps wasm_exec.js's stand-in, which fails every call but the writes
+// to fds 1 and 2.
 "use strict";
 
 if (typeof WorkerGlobalScope === "undefined" || !(self instanceof WorkerGlobalScope)) {
-  installFS(document.currentScript?.src);
+  const url = document.currentScript?.src;
+  if (url && typeof Worker === "function") installFS(fsWorker(url));
+} else if (self.name === "nsgo-fs") {
+  const run = fsOps();
+  self.onmessage = (e) => {
+    const { id, op, args } = e.data;
+    run(op, args).then(
+      (result) => self.postMessage({ id, result }, result instanceof Uint8Array ? [result.buffer] : []),
+      (err) => self.postMessage({ id, error: { code: err.code, message: err.message } }),
+    );
+  };
 } else {
-  serveFS();
+  const run = fsOps();
+  installFS((op, args, done) =>
+    run(op, args).then(
+      (result) => done(null, result),
+      (err) => done(err),
+    ),
+  );
 }
 
-// installFS puts in the page's globalThis.fs, whose calls workerURL, this
-// script, answers in a worker.
-function installFS(workerURL) {
-  if (!workerURL || globalThis.fs || typeof Worker !== "function" || !globalThis.navigator?.storage?.getDirectory) return;
+// fsWorker gives the call of installFS that sends each call to the worker of
+// url.
+function fsWorker(url) {
   let worker = null;
   let next = 0;
   const waiting = new Map();
   const failure = (e) => Object.assign(new Error(e.message), { code: e.code });
-  const call = (op, args, done, transfer) => {
+  return (op, args, done, transfer) => {
     if (!worker) {
-      worker = new Worker(workerURL);
+      worker = new Worker(url, { name: "nsgo-fs" });
       worker.onmessage = (e) => {
         const cb = waiting.get(e.data.id);
         waiting.delete(e.data.id);
@@ -42,6 +58,13 @@ function installFS(workerURL) {
     waiting.set(id, done);
     worker.postMessage({ id, op, args }, transfer ?? []);
   };
+}
+
+// installFS puts in globalThis.fs, which makes each call by call(op, args,
+// done, transfer).
+function installFS(call) {
+  if (globalThis.fs || !globalThis.navigator?.storage?.getDirectory) return;
+  const failure = (e) => Object.assign(new Error(e.message), { code: e.code });
   const enosys = (done) => done(failure({ code: "ENOSYS", message: "not implemented" }));
   const only = (done) => (err) => done(err);
   // stats gives a worker's stat the isDirectory of Node's Stats, which Go calls.
@@ -105,7 +128,10 @@ function installFS(workerURL) {
   };
 }
 
-function serveFS() {
+// fsOps gives run(op, args), which makes one call of Node's fs after the
+// ones before it and gives its result, or fails with an error of the code
+// Go expects.
+function fsOps() {
   const ENOENT = "ENOENT", EEXIST = "EEXIST", ENOTDIR = "ENOTDIR", EISDIR = "EISDIR";
   const ENOTEMPTY = "ENOTEMPTY", EBADF = "EBADF", EBUSY = "EBUSY", EINVAL = "EINVAL";
   const S_IFDIR = 0o040000, S_IFREG = 0o100000;
@@ -152,33 +178,20 @@ function serveFS() {
     return names;
   };
 
-  const dirs = new Map(); // a directory's path → its handle
-
+  // dirOf walks to the directory of names from the root at each call: a
+  // handle kept would go stale when another context removes the directory.
   const dirOf = async (names) => {
-    const key = "/" + names.join("/");
-    let d = dirs.get(key);
-    if (d) return d;
-    d = await root();
+    let d = await root();
     for (let i = 0; i < names.length; i++) {
-      const sub = "/" + names.slice(0, i + 1).join("/");
-      const known = dirs.get(sub);
-      if (known) {
-        d = known;
-        continue;
-      }
       try {
         d = await d.getDirectoryHandle(names[i]);
       } catch (err) {
-        if (err?.name === "TypeMismatchError") throw new FSError(ENOTDIR, sub);
-        throw fail(err, sub);
+        const at = "/" + names.slice(0, i + 1).join("/");
+        if (err?.name === "TypeMismatchError") throw new FSError(ENOTDIR, at);
+        throw fail(err, at);
       }
-      dirs.set(sub, d);
     }
     return d;
-  };
-
-  const forget = (path) => {
-    for (const k of dirs.keys()) if (k === path || k.startsWith(path + "/")) dirs.delete(k);
   };
 
   // entry finds what path names: a directory or a file handle, or null.
@@ -377,7 +390,6 @@ function serveFS() {
       } catch (err) {
         throw fail(err, path);
       }
-      forget(path);
       return null;
     },
     async rename(from, to) {
@@ -398,13 +410,11 @@ function serveFS() {
         } catch (err) {
           throw fail(err, to);
         }
-        forget(to);
       }
       if (src.kind === "directory" && (to + "/").startsWith(from + "/")) throw new FSError(EINVAL, to);
       if (typeof src.handle.move === "function") {
         try {
           await src.handle.move(destDir, name);
-          forget(from);
           return null;
         } catch (err) {
           if (err?.name !== "NotSupportedError") throw fail(err, from);
@@ -412,7 +422,6 @@ function serveFS() {
       }
       await copy(src, destDir, name);
       await src.parent.removeEntry(src.name, { recursive: true });
-      forget(from);
       return null;
     },
     utimes() {
@@ -441,19 +450,17 @@ function serveFS() {
   };
 
   let queue = Promise.resolve();
-  self.onmessage = (e) => {
-    const { id, op, args } = e.data;
-    queue = queue.then(async () => {
+  return (op, args) => {
+    const done = queue.then(async () => {
       const run = ops[op];
       try {
         if (!run) throw new FSError("ENOSYS", op);
-        const result = await run(...args);
-        if (result instanceof Uint8Array) self.postMessage({ id, result }, [result.buffer]);
-        else self.postMessage({ id, result });
+        return await run(...args);
       } catch (err) {
-        const f = fail(err, op);
-        self.postMessage({ id, error: { code: f.code, message: f.message } });
+        throw fail(err, op);
       }
     });
+    queue = done.catch(() => {});
+    return done;
   };
 }

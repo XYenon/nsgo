@@ -4,6 +4,7 @@ package web_test
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -11,8 +12,10 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/web"
 )
 
 // The page's loader gives Go's os the origin private file system
@@ -111,5 +114,57 @@ func TestOSKeepsFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dirs.Data, "fs")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("Stat after RemoveAll: %v", err)
+	}
+}
+
+// serveFiles runs the files worker: for each path the page posts, it reads
+// the file, writes what it read with "!" after it to the path with .worker
+// after it, and answers what it read, or the error.
+func serveFiles() {
+	p := web.Parent()
+	for msg := range p.Messages() {
+		data, err := os.ReadFile(string(msg))
+		if err == nil {
+			err = os.WriteFile(string(msg)+".worker", append(data, '!'), 0o644)
+		}
+		if err != nil {
+			data = []byte("error: " + err.Error())
+		}
+		if p.Post(data) != nil {
+			break
+		}
+	}
+	select {}
+}
+
+// A worker keeps the page's directories and files.
+func TestWorkerSharesFiles(t *testing.T) {
+	dir := core.AppDirs("dev.test").Data
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(dir, "shared.txt")
+	if err := os.WriteFile(name, []byte("from the page"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		os.Remove(name)
+		os.Remove(name + ".worker")
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	p, err := web.StartWorker(ctx, "files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	if err := p.Post([]byte(name)); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := receive(t, p); string(got) != "from the page" {
+		t.Fatalf("the worker read %q", got)
+	}
+	if got, err := os.ReadFile(name + ".worker"); err != nil || string(got) != "from the page!" {
+		t.Fatalf("the page read %q, %v from the worker's file", got, err)
 	}
 }

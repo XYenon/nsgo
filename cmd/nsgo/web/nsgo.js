@@ -397,6 +397,8 @@ async function runApp(element, at, config, descriptorURL, options, hostModule, p
       module: wasm.module,
       exec: at(config.exec),
       worker: config.worker ? at(config.worker) : "",
+      // nsgo-fs.js, for a worker to keep the page's files, when it has them.
+      fs: config.fs && globalThis.fs?.nsgo ? at(config.fs) : "",
       config: config.release ? JSON.stringify(config) : "",
       resources: config.resources ?? null,
       timings,

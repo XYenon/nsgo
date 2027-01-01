@@ -28,6 +28,7 @@ const inlineWorker = `self.onmessage = async (e) => {
   const msg = e.data;
   if (!msg || msg.kind !== "init") return;
   try {
+    if (msg.fs) importScripts(msg.fs);
     importScripts(msg.exec);
     const go = new Go();
     go.env = msg.env || {};
@@ -127,7 +128,19 @@ func start(ctx context.Context, role string) (*Port, error) {
 	})
 	w.Set("onmessage", p.onMsg)
 	w.Set("onerror", p.onErr)
-	w.Call("postMessage", map[string]any{"kind": kindInit, "module": module, "exec": exec, "env": map[string]any{roleEnv: role}})
+	env := map[string]any{roleEnv: role}
+	// The worker keeps the page's directories, where nsgo-fs.js gives them.
+	fsURL := loader.Get("fs")
+	if fsURL.Type() == js.TypeString && fsURL.String() != "" {
+		for _, k := range []string{"NSGO_DATA_DIR", "NSGO_CACHE_DIR"} {
+			if v := os.Getenv(k); v != "" {
+				env[k] = v
+			}
+		}
+	} else {
+		fsURL = js.ValueOf("")
+	}
+	w.Call("postMessage", map[string]any{"kind": kindInit, "module": module, "exec": exec, "fs": fsURL, "env": env})
 	select {
 	case err := <-p.ready:
 		if err != nil {

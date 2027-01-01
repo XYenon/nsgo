@@ -138,6 +138,7 @@ instantiated
       module: r.module,
       exec: new URL("wasm_exec.js", document.baseURI).href,
       worker: new URL("nsgo-worker.js", document.baseURI).href,
+      fs: globalThis.fs?.nsgo ? new URL("nsgo-fs.js", document.baseURI).href : "",
       timings,
       ...wasmHelpers,
     };
