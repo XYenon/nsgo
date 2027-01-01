@@ -524,6 +524,12 @@ func (s *Surface) PictureInPictureControl(selector, action string, interval time
 	s.open().PictureInPictureControl(selector, action, interval)
 }
 
+// PictureInPictureAction delegates to App.PictureInPictureAction in this surface.
+func (s *Surface) PictureInPictureAction(selector, actionID string) {
+	s.app.t.Helper()
+	s.open().PictureInPictureAction(selector, actionID)
+}
+
 // Find delegates to App.Find in this surface.
 func (s *Surface) Find(selector string) *View {
 	s.app.t.Helper()

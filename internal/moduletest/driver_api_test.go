@@ -45,7 +45,7 @@ func allowedPublicDriverType(name string) bool {
 		"Obstruction", "OfferPaymentMode", "OfferType", "Opacity", "Orientation", "Outline",
 		"Paint", "PaintStyle", "PanActivation", "PasteBehavior",
 		"PasteEvent", "PastedFile", "Path", "PathSegment", "PathSegmentKind", "PeriodUnit",
-		"PickFormat", "PickedFile", "PictureInPictureState", "Pictures",
+		"PickFormat", "PickedFile", "PictureInPictureAction", "PictureInPictureState", "Pictures",
 		"Pointer", "PointerEvents", "PointerKind", "PointerSample", "PointerState", "PositionAxis",
 		"PreparedText", "Product", "ProductType", "PromotionalOffer",
 		"Region", "RemovableStorage", "RemovableStorageChange", "RemovableStorageVolume", "RenewalState", "ResizeMode", "ReturnKeyType", "Ripple",

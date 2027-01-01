@@ -343,8 +343,10 @@ type surface struct {
 	webSnapshots atomic.Bool
 	// audioEvents is set once the runtime's environment says it reads extAudioObserve (capAudioEvents).
 	audioEvents atomic.Bool
-	// videoPiP is set once the runtime's environment says it answers native video PiP commands (capVideoPiP); until then Go reports PiP unsupported.
+	// videoPiP is set once the runtime's environment says it answers native video PiP commands (capVideoPiP); until then Go reports video PiP unsupported.
 	videoPiP atomic.Bool
+	// customPiP is set once the runtime's environment says it reads ItemPictureInPicture (capCustomPiP); until then Go omits ItemPictureInPicture and reports custom PiP unsupported.
+	customPiP atomic.Bool
 	// folderHandles is set once the runtime's environment says it keeps opened document descriptors across folder reads (capFolderHandles).
 	folderHandles atomic.Bool
 	// folderPersist is set once the runtime's environment says it supports persistent directory grants (capFolderPersist).
@@ -808,9 +810,7 @@ func (s *surface) serve(app engine.App, opts Options, test *testOpen) {
 			}
 			if ev.Kind == driver.EventNative {
 				if ev.Text == driver.PictureInPictureEventName {
-					if vh := videos.Load(); vh != nil && vh.pipEvent != nil {
-						vh.pipEvent(s, from, ev.ID, ev.Text, data)
-					}
+					s.dispatchPictureInPictureEvent(from, ev.ID, ev.Text, data)
 					break
 				}
 				if nh := natives.Load(); nh != nil && nh.nativeEvent != nil {
@@ -2305,6 +2305,7 @@ func (s *surface) mount(v *treeView, b *driver.MountBatch) error {
 	clearTextSelectionCap := s.protocolFeatures.Load()&featClearTextSelection != 0
 	textLoupeCap := s.protocolFeatures.Load()&featTextLoupe != 0
 	treeOrderCap := s.treeOrderCap.Load()
+	customPiPCap := s.customPiP.Load()
 	outsideBatch := func(it driver.MountItem) bool {
 		return it.Kind == driver.ItemRevealFile || it.Kind == driver.ItemTrashFile ||
 			it.Kind == driver.ItemOpenDirectory || it.Kind == driver.ItemReleaseDirectory ||
@@ -2320,6 +2321,7 @@ func (s *surface) mount(v *treeView, b *driver.MountBatch) error {
 			it.Kind == driver.ItemPopupMenu && !popupMenuCap ||
 			it.Kind == driver.ItemCommitComposition && !commitCompositionCap ||
 			it.Kind == driver.ItemTreeOrder && !treeOrderCap ||
+			it.Kind == driver.ItemPictureInPicture && !customPiPCap ||
 			it.Kind == driver.ItemImageInfo || it.Kind == driver.ItemImageCacheLimit ||
 			it.Kind == driver.ItemClearClipboard || it.Kind == driver.ItemSetClipboard && clipboardExt ||
 			it.Kind == driver.ItemShowNotification && notifyImgExt && hasNotificationImages(it.Notification()) ||
@@ -2348,6 +2350,11 @@ func (s *surface) mount(v *treeView, b *driver.MountBatch) error {
 				if !popupMenuCap {
 					// A runtime built before Android's popup menus shows none.
 					s.dispatchTo(v.id, driver.Event{Kind: driver.EventMenuClosed, Count: it.Count})
+				}
+			case driver.ItemPictureInPicture:
+				if !customPiPCap {
+					s.dispatchTo(v.id, driver.Event{Kind: driver.EventNative, ID: it.ID, Text: driver.PictureInPictureEventName,
+						Data: &driver.PictureInPictureEvent{}})
 				}
 			case driver.ItemDiskSpace:
 				if fn, ok := andDiskSpaces.Get(); ok {
@@ -3576,6 +3583,8 @@ func encodeBatchWithImageCache(w *writer, b *driver.MountBatch, first, sendScrol
 			if vh := videos.Load(); vh != nil {
 				vh.writeVideo(w, it.Video())
 			}
+		case driver.ItemPictureInPicture:
+			writePictureInPicture(w, it.PictureInPicture())
 		case driver.ItemPictureInPictureCommand:
 			w.str(driver.PictureInPictureEventName)
 			w.str(pictureInPictureCommandJSON(it.Count, uint32(it.Before)))
@@ -3961,6 +3970,7 @@ func (s *surface) applyRuntimeCapabilities(env *driver.Environment, eighth byte)
 	s.accessibilityCurrentCap.Store(eighth&capAccessibilityCurrent != 0)
 	s.treeOrderCap.Store(env.TreeOrder)
 	s.canvasTextLanguageCap.Store(eighth&capCanvasTextLanguage != 0)
+	s.customPiP.Store(eighth&capCustomPiP != 0)
 	env.CanRenderDrawings = s.canRenderDrawings()
 }
 

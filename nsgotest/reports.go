@@ -1541,3 +1541,15 @@ func (a *App) PictureInPictureControl(selector, action string, interval time.Dur
 	}
 	a.dispatch(driver.Event{Kind: driver.EventNative, ID: vs[0].ID, Text: driver.PictureInPictureEventName, Data: &driver.PictureInPictureEvent{Action: action, Time: interval, Token: 1}})
 }
+
+// PictureInPictureAction sends a custom control button tap (identified by
+// actionID) from the native Picture in Picture window to a mobile.PictureInPicture.
+func (a *App) PictureInPictureAction(selector, actionID string) {
+	a.t.Helper()
+	a.step("pictureInPictureAction(%s, %q)", selector, actionID)
+	vs := a.QueryMounted(selector)
+	if len(vs) != 1 {
+		a.t.Fatalf("nsgotest: %d mounted PiP views match %q", len(vs), selector)
+	}
+	a.dispatch(driver.Event{Kind: driver.EventNative, ID: vs[0].ID, Text: driver.PictureInPictureEventName, Data: &driver.PictureInPictureEvent{Action: "action", ActionID: actionID}})
+}

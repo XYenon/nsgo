@@ -232,7 +232,7 @@ func (p *PictureInPicture) Command(command uint32) {
 		p.backgroundStopped = false
 		p.starting = true
 		p.controller.Send(sel("startPictureInPicture"))
-	case driver.PictureInPictureStop:
+	case driver.PictureInPictureStop, driver.PictureInPictureDismiss:
 		if p.controller != 0 && (p.state.Active || p.starting) {
 			p.controller.Send(sel("stopPictureInPicture"))
 		}

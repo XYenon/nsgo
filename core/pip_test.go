@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/internal/driver"
 )
 
-func TestAndroidVideoPictureInPictureKeepsCustomContentUnsupported(t *testing.T) {
+func TestAndroidPictureInPictureSupportsVideoAndCustomContent(t *testing.T) {
 	for _, video := range []bool{true, false} {
 		var ref Ref
 		states := 0
@@ -18,7 +18,10 @@ func TestAndroidVideoPictureInPictureKeepsCustomContentUnsupported(t *testing.T)
 			return PictureInPicture{Ref: &ref, OnState: func(PictureInPictureState) { states++ }}
 		})
 		h.tree.SetEnvironment(Environment{OS: OSAndroid})
-		h.commit()
+		initial := h.commit()
+		if !video && kinds(initial)[driver.ItemPictureInPicture] != 1 {
+			t.Fatalf("custom PiP on Android did not emit ItemPictureInPicture")
+		}
 		ref.StartPictureInPicture()
 		batch := h.commit()
 		commands := 0
@@ -27,9 +30,59 @@ func TestAndroidVideoPictureInPictureKeepsCustomContentUnsupported(t *testing.T)
 				commands++
 			}
 		}
-		if video && (commands != 1 || states != 0) || !video && (commands != 0 || states == 0) {
+		if commands != 1 || states != 0 {
 			t.Fatalf("video %v: commands %d, unsupported states %d", video, commands, states)
 		}
+	}
+}
+
+func TestPictureInPictureDismissAndActions(t *testing.T) {
+	var ref Ref
+	var dismissed int
+	var actions []string
+	var muted *Signal[bool]
+	h := newHost(t, Size{Width: 300, Height: 400}, func(cx *Scope) Node {
+		muted = NewSignal(cx, false)
+		return PictureInPicture{
+			Ref: &ref, TestID: "pip",
+			ActionsFunc: func() []PictureInPictureAction {
+				icon := PictureInPictureIconMic
+				if muted.Get() {
+					icon = PictureInPictureIconMicOff
+				}
+				return []PictureInPictureAction{{ID: "mute", Title: "Mute", Icon: icon}}
+			},
+			OnDismiss: func() { dismissed++ },
+			OnAction:  func(id string) { actions = append(actions, id) },
+		}
+	})
+	h.tree.SetEnvironment(Environment{OS: OSAndroid})
+	b := h.commit()
+	if kinds(b)[driver.ItemPictureInPicture] != 1 {
+		t.Fatal("missing initial ItemPictureInPicture")
+	}
+	muted.Set(true)
+	b = h.commit()
+	if kinds(b)[driver.ItemPictureInPicture] != 1 {
+		t.Fatal("changing Actions did not re-emit ItemPictureInPicture")
+	}
+	h.tree.Dispatch(driver.Event{Kind: driver.EventNative, ID: ref.n.id, Text: driver.PictureInPictureEventName,
+		Data: &driver.PictureInPictureEvent{Action: "action", ActionID: "mute"}})
+	h.tree.Dispatch(driver.Event{Kind: driver.EventNative, ID: ref.n.id, Text: driver.PictureInPictureEventName,
+		Data: &driver.PictureInPictureEvent{Action: "dismiss"}})
+	if len(actions) != 1 || actions[0] != "mute" || dismissed != 1 {
+		t.Fatalf("actions %v, dismissed %d", actions, dismissed)
+	}
+	ref.DismissPictureInPicture()
+	b = h.commit()
+	found := false
+	for _, it := range b.Items {
+		if it.Kind == driver.ItemPictureInPictureCommand && it.Count == driver.PictureInPictureDismiss {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("DismissPictureInPicture did not emit PictureInPictureDismiss")
 	}
 }
 

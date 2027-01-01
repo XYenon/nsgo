@@ -372,7 +372,10 @@ final class CameraStream {
                 permissionRequested = true;
             }
             if (shouldPrompt) {
-                mainHandler.post(() -> activity.requestPermissions(new String[] {Services.CAMERA_PERMISSION}, PERMISSION_REQUEST));
+                mainHandler.post(() -> {
+                    if (activity instanceof NsgoActivity) ((NsgoActivity) activity).notifyPermissionRequest();
+                    activity.requestPermissions(new String[] {Services.CAMERA_PERMISSION}, PERMISSION_REQUEST);
+                });
             }
             return;
         }

@@ -22,3 +22,19 @@ func readPictureInPictureEvent(data string) (*driver.PictureInPictureEvent, bool
 	err := json.Unmarshal([]byte(data), &event)
 	return &event, err == nil
 }
+
+func writePictureInPicture(w *writer, c *driver.PictureInPictureConfig) {
+	w.points(c.Size.Width)
+	w.points(c.Size.Height)
+	w.bounds(c.SourceRect)
+	w.flags(c.Paused, c.Automatically)
+	w.u64(uint64(c.Position.Milliseconds()))
+	w.u64(uint64(c.Duration.Milliseconds()))
+	w.u32(uint32(len(c.Actions)))
+	for _, a := range c.Actions {
+		w.str(a.ID)
+		w.str(a.Title)
+		w.str(a.Icon)
+		w.flags(a.Disabled)
+	}
+}

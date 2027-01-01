@@ -2111,8 +2111,9 @@ func (t *Tree) emitParts(n *node) bool {
 	}
 	switch {
 	case n.pip != nil:
-		if p := n.pip; pictureInPicturePlatform(t.root) && (first || p.config != p.sent) {
+		if p := n.pip; pictureInPicturePlatform(t.root) && (first || !p.config.Equal(p.sent)) {
 			c := p.config
+			c.Actions = slices.Clone(c.Actions)
 			p.sent = c
 			t.items = append(t.items, driver.MountItem{Kind: driver.ItemPictureInPicture, ID: n.id, Payload: &c})
 		}

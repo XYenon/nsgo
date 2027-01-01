@@ -1,6 +1,7 @@
 package core
 
 import (
+	"slices"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/internal/driver"
@@ -11,41 +12,83 @@ import (
 // Possible becomes true when the content and system are ready to start.
 type PictureInPictureState = driver.PictureInPictureState
 
+// PictureInPictureAction is a custom control button shown in a native
+// Picture in Picture window (such as an Android RemoteAction).
+type PictureInPictureAction = driver.PictureInPictureAction
+
+// Semantic icon names for PictureInPictureAction.Icon.
+const (
+	PictureInPictureIconMic       = "mic"
+	PictureInPictureIconMicOff    = "mic-off"
+	PictureInPictureIconCamera    = "camera"
+	PictureInPictureIconCameraOff = "camera-off"
+	PictureInPictureIconHangup    = "hangup"
+	PictureInPictureIconPlay      = "play"
+	PictureInPictureIconPause     = "pause"
+)
+
 // PictureInPicture is core's implementation of mobile.PictureInPicture,
 // which apps use. Its content has a layout root of its own and occupies
 // no space where it is declared. Deleting it stops its session.
 type PictureInPicture struct {
-	Size          Size
-	Paused        bool
-	PausedFunc    func() bool
-	Position      time.Duration
-	PositionFunc  func() time.Duration
-	Duration      time.Duration
-	DurationFunc  func() time.Duration
-	Automatically bool
-	Children      []Node
-	Ref           *Ref
-	TestID        string
-	OnState       func(PictureInPictureState)
-	OnRestore     func()
-	OnPlay        func()
-	OnPause       func()
-	OnSkip        func(time.Duration)
+	Size              Size
+	SizeFunc          func() Size
+	SourceRect        Bounds
+	SourceRectFunc    func() Bounds
+	Paused            bool
+	PausedFunc        func() bool
+	Position          time.Duration
+	PositionFunc      func() time.Duration
+	Duration          time.Duration
+	DurationFunc      func() time.Duration
+	Automatically     bool
+	AutomaticallyFunc func() bool
+	Actions           []PictureInPictureAction
+	ActionsFunc       func() []PictureInPictureAction
+	Children          []Node
+	Ref               *Ref
+	TestID            string
+	OnState           func(PictureInPictureState)
+	OnRestore         func()
+	OnDismiss         func()
+	OnAction          func(string)
+	OnPlay            func()
+	OnPause           func()
+	OnSkip            func(time.Duration)
 }
 
-func (p PictureInPicture) Render(*Scope) Node { return p }
-func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
-	size := p.Size
+func normalizePictureInPictureSize(size Size) Size {
 	if size.Width <= 0 {
 		size.Width = 320
 	}
 	if size.Height <= 0 {
 		size.Height = 180
 	}
+	return size
+}
+
+func (p PictureInPicture) Render(*Scope) Node { return p }
+func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
+	size := normalizePictureInPictureSize(p.Size)
 	n := t.newNode(driver.KindView, parent, cx)
-	n.ownExtra().pip = &pictureInPictureNode{config: driver.PictureInPictureConfig{Size: size, Paused: p.Paused,
-		Position: max(p.Position, 0), Duration: max(p.Duration, 0), Automatically: p.Automatically}, state: p.OnState,
-		restore: p.OnRestore, play: p.OnPlay, pause: p.OnPause, skip: p.OnSkip}
+	n.ownExtra().pip = &pictureInPictureNode{
+		config: driver.PictureInPictureConfig{
+			Size:          size,
+			SourceRect:    p.SourceRect,
+			Paused:        p.Paused,
+			Position:      max(p.Position, 0),
+			Duration:      max(p.Duration, 0),
+			Automatically: p.Automatically,
+			Actions:       slices.Clone(p.Actions),
+		},
+		state:   p.OnState,
+		restore: p.OnRestore,
+		dismiss: p.OnDismiss,
+		action:  p.OnAction,
+		play:    p.OnPlay,
+		pause:   p.OnPause,
+		skip:    p.OnSkip,
+	}
 	n.setProps(driver.ViewProps{TestID: p.TestID})
 	t.setRef(n, p.Ref)
 	t.pips = append(t.pips, n)
@@ -54,6 +97,12 @@ func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
 	}
 	cx.renderEffect(func() {
 		c := n.pip.config
+		if p.SizeFunc != nil {
+			c.Size = normalizePictureInPictureSize(p.SizeFunc())
+		}
+		if p.SourceRectFunc != nil {
+			c.SourceRect = p.SourceRectFunc()
+		}
 		if p.PausedFunc != nil {
 			c.Paused = p.PausedFunc()
 		}
@@ -63,7 +112,16 @@ func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
 		if p.DurationFunc != nil {
 			c.Duration = max(p.DurationFunc(), 0)
 		}
-		if c != n.pip.config {
+		if p.AutomaticallyFunc != nil {
+			c.Automatically = p.AutomaticallyFunc()
+		}
+		if p.ActionsFunc != nil {
+			c.Actions = slices.Clone(p.ActionsFunc())
+		}
+		if !c.Equal(n.pip.config) {
+			if c.Size != n.pip.config.Size {
+				n.layoutDirty = true
+			}
 			n.pip.config = c
 			t.touch(n)
 		}
@@ -81,10 +139,11 @@ func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
 }
 
 type pictureInPictureNode struct {
-	config, sent         driver.PictureInPictureConfig
-	state                func(PictureInPictureState)
-	restore, play, pause func()
-	skip                 func(time.Duration)
+	config, sent                  driver.PictureInPictureConfig
+	state                         func(PictureInPictureState)
+	restore, dismiss, play, pause func()
+	action                        func(string)
+	skip                          func(time.Duration)
 }
 
 func (t *Tree) layoutPictureInPictures() {
@@ -135,6 +194,14 @@ func (t *Tree) dispatchPictureInPicture(n *node, e driver.Event) bool {
 			}
 			t.commands = append(t.commands, driver.MountItem{Kind: driver.ItemPictureInPictureCommand, ID: n.id, Count: driver.PictureInPictureRestored, Before: NodeID(data.Token)})
 			t.changed = true
+		case "dismiss":
+			if p.dismiss != nil {
+				p.dismiss()
+			}
+		case "action":
+			if p.action != nil && data.ActionID != "" {
+				p.action(data.ActionID)
+			}
 		case "play":
 			if p.play != nil {
 				p.play()
@@ -161,8 +228,14 @@ func (t *Tree) dispatchPictureInPicture(n *node, e driver.Event) bool {
 // Calling it while active is idempotent. It must follow a user action.
 func (r *Ref) StartPictureInPicture() { r.pictureInPictureCommand(driver.PictureInPictureStart) }
 
-// StopPictureInPicture ends r's session, if it is active.
+// StopPictureInPicture ends r's session and restores the app to the
+// foreground, if it is active.
 func (r *Ref) StopPictureInPicture() { r.pictureInPictureCommand(driver.PictureInPictureStop) }
+
+// DismissPictureInPicture ends r's session silently without bringing the app
+// to the foreground, if it is active.
+func (r *Ref) DismissPictureInPicture() { r.pictureInPictureCommand(driver.PictureInPictureDismiss) }
+
 func (r *Ref) pictureInPictureCommand(command uint32) {
 	if r.n == nil || r.n.deleted {
 		return
@@ -187,7 +260,13 @@ func (r *Ref) pictureInPictureCommand(command uint32) {
 }
 
 func pictureInPicturePlatform(cx *Scope) bool {
-	return cx.Env().OS() == OSIOS && cx.Env().Idiom() != IdiomWatch
+	switch cx.Env().OS() {
+	case OSIOS:
+		return cx.Env().Idiom() != IdiomWatch
+	case OSAndroid:
+		return true
+	}
+	return false
 }
 
 // Video backends may offer PiP without custom-content sessions.

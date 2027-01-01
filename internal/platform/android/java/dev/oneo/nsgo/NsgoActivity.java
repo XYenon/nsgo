@@ -261,6 +261,11 @@ public class NsgoActivity extends Activity {
         if (view != null) view.activityResult(request, result, data);
     }
 
+    /** Notifies the hosted view that an Android permission prompt is about to appear. */
+    void notifyPermissionRequest() {
+        if (view != null) view.beginPermissionRequest();
+    }
+
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(request, permissions, results);
@@ -289,6 +294,12 @@ public class NsgoActivity extends Activity {
     protected void onPause() {
         if (view != null) view.onActivityPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (view != null) view.onActivityStop();
+        super.onStop();
     }
 
     @Override

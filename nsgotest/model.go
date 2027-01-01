@@ -79,7 +79,7 @@ type View struct {
 	Video                            VideoConfig
 	PictureInPicture                 PictureInPictureConfig
 	PiPState                         core.PictureInPictureState
-	PiPStarts, PiPStops, PiPRestores int
+	PiPStarts, PiPStops, PiPDismisses, PiPRestores int
 	// Seeks are the positions the app asked a video to jump to, oldest
 	// first.
 	Seeks []time.Duration
@@ -3158,11 +3158,20 @@ func (a *App) commandPiP(v *View, command uint32) {
 		v.PiPState.Error = ""
 		a.postPiP(v)
 	case driver.PictureInPictureStop:
-		if !v.PiPState.Active {
+		if !v.PiPState.Active && !v.PiPState.Transitioning {
 			return
 		}
 		v.PiPStops++
 		v.PiPState.Active = false
+		v.PiPState.Transitioning = false
+		a.postPiP(v)
+	case driver.PictureInPictureDismiss:
+		if !v.PiPState.Active && !v.PiPState.Transitioning {
+			return
+		}
+		v.PiPDismisses++
+		v.PiPState.Active = false
+		v.PiPState.Transitioning = false
 		a.postPiP(v)
 	case driver.PictureInPictureRestored:
 		v.PiPRestores++

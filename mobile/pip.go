@@ -2,13 +2,30 @@ package mobile
 
 import "github.com/nsgo-dev/nsgo/core"
 
-// PictureInPicture renders an independent NSGo tree into iOS Picture in
-// Picture. The system window takes only play, pause and skip commands;
-// other input is unavailable. Background suspension retains the last
-// rendered frame. Ref starts and stops it; deleting its scope stops it.
-// Unsupported platforms call OnState with Supported=false. Its layer
-// renderer supports views, text, images, Canvas and Video frames exposed by AVFoundation. Web views, Metal shaders and backdrop effects do not render. Use the outer Ref to start the session and forward its playback callbacks to the Video when the two share playback state.
+// PictureInPicture renders an independent NSGo tree into system Picture in
+// Picture on iOS and Android. Ref starts, stops, and dismisses it; deleting
+// its scope ends the session. Unsupported platforms call OnState with
+// Supported=false.
+//
+// On iOS, AVKit renders the tree into sample buffers and accepts play, pause
+// and skip commands. On Android, the detached view tree mounts inside a
+// full-window PiP container, scales to fit the PiP window, and exposes Actions
+// as native RemoteAction controls reported through OnAction.
 type PictureInPicture = core.PictureInPicture
 
-// PictureInPictureState describes support, readiness, activity and errors.
+// PictureInPictureState describes support, readiness, transition, activity and errors.
 type PictureInPictureState = core.PictureInPictureState
+
+// PictureInPictureAction describes a custom control button shown in Android PiP.
+type PictureInPictureAction = core.PictureInPictureAction
+
+// Semantic icon names for PictureInPictureAction.Icon.
+const (
+	PictureInPictureIconMic       = core.PictureInPictureIconMic
+	PictureInPictureIconMicOff    = core.PictureInPictureIconMicOff
+	PictureInPictureIconCamera    = core.PictureInPictureIconCamera
+	PictureInPictureIconCameraOff = core.PictureInPictureIconCameraOff
+	PictureInPictureIconHangup    = core.PictureInPictureIconHangup
+	PictureInPictureIconPlay      = core.PictureInPictureIconPlay
+	PictureInPictureIconPause     = core.PictureInPictureIconPause
+)

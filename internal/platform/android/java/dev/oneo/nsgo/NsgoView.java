@@ -1067,6 +1067,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             magnifier.resume();
         }
         webFiles.focusChanged(hasFocus);
+        if (hasFocus) videoPictureInPicture.setPermissionPending(false);
         environment();
         videoPictureInPicture.windowChanged();
         if (hasFocus && overlays != null) overlays.returned();
@@ -1083,7 +1084,10 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         windowShows = visibility == View.VISIBLE;
-        if (videoPictureInPicture != null) videoPictureInPicture.windowChanged();
+        if (videoPictureInPicture != null) {
+            if (visibility != View.VISIBLE) videoPictureInPicture.windowHidden();
+            videoPictureInPicture.windowChanged();
+        }
         if (visibility != View.VISIBLE && hapticPatterns != null) hapticPatterns.stop();
         environment();
         if (visibility == View.VISIBLE) {
@@ -1154,16 +1158,35 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
     public void onUserLeaveHint() { videoPictureInPicture.userLeaving(); }
 
     void onActivityResume() {
+        videoPictureInPicture.activityResumed();
         if (primary == null && nfcBridge != null) nfcBridge.onActivityResume();
     }
 
     void onActivityPause() {
+        videoPictureInPicture.activityPaused();
         if (primary == null && nfcBridge != null) nfcBridge.onActivityPause();
+    }
+
+    void onActivityStop() {
+        videoPictureInPicture.activityStopped();
     }
 
     /** Forward Android 15's early PiP transition callback to hide inline UI during the animation. */
     public void onPictureInPictureTransition(boolean entering) {
-        if (entering) videoPictureInPicture.transitioning();
+        videoPictureInPicture.transitioning(entering);
+    }
+
+    /** Suppresses automatic PiP while an Android runtime permission dialog is open. */
+    void beginPermissionRequest() {
+        videoPictureInPicture.setPermissionPending(true);
+    }
+
+    void sendPictureInPictureState(int nodeId, String json) {
+        Node n = nodes.get(nodeId);
+        if (n != null && n.customPiP != null) {
+            event(Protocol.EVENT_NATIVE, n.id, 0, 0, 0, VideoPictureInPicture.EVENT,
+                    0, 0, 0, 0, 0, 0, 0, null, 0, 0, false, json, false);
+        }
     }
 
     private boolean isVisibleInWindow() {
@@ -1242,6 +1265,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
         hoverRefreshPending = false;
         cancelPendingFocus();
         mouse.reset();
+        videoPictureInPicture.detach();
         detachHiddenHost();
         super.onDetachedFromWindow();
     }
@@ -2727,8 +2751,8 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                     | Protocol.CAP_IMAGE_FILE | Protocol.CAP_ALERT_INPUT | Protocol.CAP_ACCESSIBILITY_DOCUMENT | Protocol.CAP_SCROLL_FADING_AND_PIN);
             DynamicColors.write(getContext(), d);
             Protocol.writeString(d, first.shortDatePattern(formatLocale));
-            // The seventh capability byte's bits are all taken: an eighth follows the short date pattern. Its bits: Protocol.CAP_CLIPBOARD_WRITE_RESULT, Protocol.CAP_ACCESSIBILITY_CURRENT, Protocol.CAP_TREE_ORDER, Protocol.CAP_CANVAS_TEXT_LANGUAGE.
-            d.writeByte(Protocol.CAP_CLIPBOARD_WRITE_RESULT | Protocol.CAP_ACCESSIBILITY_CURRENT | Protocol.CAP_TREE_ORDER | Protocol.CAP_CANVAS_TEXT_LANGUAGE);
+            // The seventh capability byte's bits are all taken: an eighth follows the short date pattern. Its bits: Protocol.CAP_CLIPBOARD_WRITE_RESULT, Protocol.CAP_ACCESSIBILITY_CURRENT, Protocol.CAP_TREE_ORDER, Protocol.CAP_CANVAS_TEXT_LANGUAGE, Protocol.CAP_CUSTOM_PIP.
+            d.writeByte(Protocol.CAP_CLIPBOARD_WRITE_RESULT | Protocol.CAP_ACCESSIBILITY_CURRENT | Protocol.CAP_TREE_ORDER | Protocol.CAP_CANVAS_TEXT_LANGUAGE | Protocol.CAP_CUSTOM_PIP);
         } catch (IOException impossible) {
             throw new AssertionError(impossible);
         }
@@ -2994,6 +3018,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
         }
         photo = p;
         if (Services.needsCameraPermission(activity)) {
+            beginPermissionRequest();
             activity.requestPermissions(new String[] {Services.CAMERA_PERMISSION}, Services.CAMERA_PERMISSION_REQUEST);
             return;
         }
@@ -3014,6 +3039,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
      * Hears the activity's permission prompts: the camera's, which a photo waits for, the notifications', the system permissions' and the microphone's, which a recording waits for. A host's activity passes its own here.
      */
     public void permissionResult(int request, String[] permissions, int[] results) {
+        videoPictureInPicture.setPermissionPending(false);
         if (request == Permissions.PERMISSION_REQUEST) {
             if (systemPermissions != null) systemPermissions.permissionResult(permissions, results);
             return;
@@ -5862,6 +5888,10 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                     detach(n.holder);
                     n.headerScreen = null;
                 }
+                if (n.customPiP != null) {
+                    videoPictureInPicture.removeCustom(n.customPiP);
+                    n.customPiP = null;
+                }
                 if (n.video != null) n.video.destroy();
                 if (n.videoStream != null) n.videoStream.destroy();
                 if (n.gpu != null) n.gpu.destroy();
@@ -6288,6 +6318,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                 if (ask && activity != null && Notifications.needsPrompt(getContext())) {
                     permissionAsks.add(count);
                     if (permissionAsks.size() == 1) {
+                        beginPermissionRequest();
                         activity.requestPermissions(new String[] {Notifications.PERMISSION}, Notifications.PERMISSION_REQUEST);
                     }
                     break;
@@ -6608,6 +6639,31 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             case Protocol.ITEM_VIDEO_STREAM:
                 if (n.videoStream != null) n.videoStream.setResizeMode(in.readUnsignedByte());
                 break;
+            case Protocol.ITEM_PICTURE_IN_PICTURE: {
+                float widthPt = in.readFloat();
+                float heightPt = in.readFloat();
+                float sx = in.readFloat();
+                float sy = in.readFloat();
+                float sw = in.readFloat();
+                float sh = in.readFloat();
+                int flags = in.readUnsignedByte();
+                boolean paused = Protocol.flag(flags, 0);
+                boolean automatically = Protocol.flag(flags, 1);
+                in.readLong(); // position ms
+                in.readLong(); // duration ms
+                int actionCount = in.readInt();
+                ArrayList<VideoPictureInPicture.ActionSpec> actions = new ArrayList<>(Math.max(0, Math.min(actionCount, 8)));
+                for (int i = 0; i < actionCount; i++) {
+                    String aid = Protocol.readString(in);
+                    String title = Protocol.readString(in);
+                    String icon = Protocol.readString(in);
+                    boolean disabled = Protocol.flag(in.readUnsignedByte(), 0);
+                    actions.add(new VideoPictureInPicture.ActionSpec(aid, title, icon, disabled));
+                }
+                n.customPiP = videoPictureInPicture.configureCustom(
+                        n.customPiP, n.id, n.view, widthPt, heightPt, sx, sy, sw, sh, paused, automatically, actions);
+                break;
+            }
             case Protocol.ITEM_NATIVE:
                 embed(n, in);
                 break;
@@ -6616,6 +6672,8 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                 Object args = Embedded.parse(Protocol.readString(in));
                 if (n.video != null && VideoPictureInPicture.EVENT.equals(name)) {
                     videoPictureInPicture.command(n.video, args);
+                } else if (n.customPiP != null && VideoPictureInPicture.EVENT.equals(name)) {
+                    videoPictureInPicture.commandCustom(n.customPiP, args);
                 } else if (n.embedded != null) {
                     n.embedded.command(name, args);
                     nativeSize(n);
@@ -7446,6 +7504,9 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
     /** Places n's view at frame f in points, rounding its edges to pixels. */
     private void place(Node n, float[] f) {
         n.frame = f;
+        if (n.customPiP != null) {
+            return;
+        }
         if (n.holder != null) {
             Header.size(n.holder, px(f[0] + f[2]) - px(f[0]), px(f[1] + f[3]) - px(f[1]));
             if (n.headerScreen != null && nodes.get(n.headerScreen.id) == n.headerScreen) {
@@ -8036,6 +8097,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             return;
         }
         mediaAsks.add(answer);
+        beginPermissionRequest();
         activity.requestPermissions(permissions, MEDIA_PERMISSION_REQUEST);
     }
 
@@ -8083,6 +8145,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
                     Activity activity = activity();
                     if (activity == null) return false;
                     try {
+                        beginPermissionRequest();
                         activity.requestPermissions(permissions, Permissions.PERMISSION_REQUEST);
                         return true;
                     } catch (RuntimeException e) {
@@ -8326,6 +8389,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             return;
         }
         recordingAsking = true;
+        beginPermissionRequest();
         activity().requestPermissions(new String[] {RecordingService.PERMISSION}, RecordingService.PERMISSION_REQUEST);
     }
 
@@ -8380,6 +8444,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
             return;
         }
         recordingAsking = true;
+        beginPermissionRequest();
         activity().requestPermissions(asked.toArray(new String[0]), RecordingService.PERMISSION_REQUEST);
     }
 
@@ -13096,6 +13161,7 @@ public class NsgoView extends FrameLayout implements NsgoEngine.Listener {
         WebNode web;
         VideoNode video;
         VideoStreamNode videoStream;
+        VideoPictureInPicture.CustomTarget customPiP;
         /** The view's background, the look it shows, its reusable applied scratch look, and the transition moving it. */
         Box background;
         Look shown;
