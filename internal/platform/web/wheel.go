@@ -172,7 +172,7 @@ func (s *surface) wheelTarget(e js.Value, dx, dy float64) (scroller, bool) {
 		case v.kind == driver.KindInput && v.editsLines():
 			chain = append(chain, scroller{v: v, el: v.inner})
 		case v.kind == driver.KindScroll && !v.sc.config.Behavior.NoScroll:
-			chain = append(chain, scroller{v: v, el: v.el, horizontal: v.sc.config.Horizontal})
+			chain = append(chain, v.scroller())
 		}
 		plain = plain[:0]
 	}
@@ -210,6 +210,11 @@ func scrollsItself(el js.Value, horizontal bool) bool {
 		return true
 	}
 	return false
+}
+
+// scroller is scroll view v as a wheel or a dragging finger scrolls it.
+func (v *view) scroller() scroller {
+	return scroller{v: v, el: v.el, horizontal: v.sc.config.Horizontal}
 }
 
 // canScroll reports whether sc can move by d along its axis.
