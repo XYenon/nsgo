@@ -635,6 +635,10 @@ func open(app engine.App, opts Options, test *testOpen) *surface {
 		s.localStorage = newLocalStorage(opts.ID)
 		eopts.Storage = engine.NewStorage(s.localStorage)
 	}
+	// The app's directories are nsgo-fs.js's, where the loader gives them, and
+	// "" without it; the store stays the page's.
+	eopts.DataDir, eopts.CacheDir, eopts.LogsDir = engine.AppDirs(opts.ID)
+	eopts.ConfigDir = engine.AppConfigDir(opts.ID, eopts.DataDir)
 	if opts.Perf || (test != nil && test.options.FPS) {
 		s.perf = engine.NewPerfMonitor()
 		eopts.Perf = s.perf
