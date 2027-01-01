@@ -220,3 +220,54 @@ func TestBubbleMenuGoesByItsEndingStyle(t *testing.T) {
 		})
 	}
 }
+
+// TestBubbleMenuWaitsOutAComposition keeps the menu as it was while an
+// input method composes, and follows the app once the composition ends.
+func TestBubbleMenuWaitsOutAComposition(t *testing.T) {
+	const menu = "id:rich-editor-bubble-menu"
+	s := session(t, "some text\n")
+	var want *core.Signal[bool]
+	made := 0
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		want = core.NewSignal(cx, true)
+		return view(s, func(v *richeditor.View) {
+			v.BubbleMenu = func() core.Node {
+				if !want.Get() {
+					return nil
+				}
+				made++
+				return core.Text{Content: "menu"}
+			}
+		})(cx)
+	}, desktop())
+	app.Press("id:rich-editor-content")
+	caretAt(app, s, 5, 5)
+	if !app.Exists(menu) {
+		t.Fatal("the menu does not show")
+	}
+
+	was := made
+	app.Compose("role:textbox", "ni")
+	app.Post(func() { want.Set(false) })
+	app.Settle()
+	if !app.Exists("text:menu") || made != was {
+		t.Fatalf("the composition does not keep the menu: shown %v, made %d more times", app.Exists("text:menu"), made-was)
+	}
+	app.Commit("role:textbox", "你")
+	app.Settle()
+	if app.Exists(menu) {
+		t.Fatal("the menu stays after the composition ends")
+	}
+
+	app.Compose("role:textbox", "hao")
+	app.Post(func() { want.Set(true) })
+	app.Settle()
+	if app.Exists(menu) {
+		t.Fatal("the menu shows during the composition")
+	}
+	app.Commit("role:textbox", "好")
+	app.Settle()
+	if !app.Exists("text:menu") {
+		t.Fatal("the menu does not come back after the composition ends")
+	}
+}

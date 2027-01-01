@@ -123,7 +123,7 @@ search.Open()
 
 `ui/richeditor.View` 以主题外观编辑富文本；`base/richeditor` 是无样式形式。在手机上，长按选择文字，系统编辑菜单提供复制、剪切和粘贴，后面是应用自己的 `EditMenuActions`（各有 `Name` 和 `Label`）；`OnEditMenuAction` 收到所选项目的 `Name`，测试中用 `nsgotest` 的 `App.ChooseEditMenuAction` 选择。复制和剪切同时写入选区的文本和 HTML，格式可以粘贴到其他应用，标记、提及和应用自己的节点则可以粘贴到另一个富文本编辑器。指向 `javascript:`、`vbscript:` 和 `data:` 地址的链接，从 HTML 和 Markdown 读入时只保留文字，也不会写出。
 
-`richeditor.Toolbar` 里的按钮跟随编辑器：显示对应的标记或节点是否生效，命令用不了时禁用，按下后把键盘焦点还给编辑器。把 `ToolbarButton` 和 `ui.ToolbarGroup`、`ui.ToolbarSeparator` 以及自己的控件放进去即可。`View.BubbleMenu` 返回内容时会显示在选区旁边，同样的按钮放在里面会跟随所在的编辑器，不用设置 `Editor`：
+`richeditor.Toolbar` 里的按钮跟随编辑器：显示对应的标记或节点是否生效，命令用不了时禁用，按下后把键盘焦点还给编辑器。把 `ToolbarButton` 和 `ui.ToolbarGroup`、`ui.ToolbarSeparator` 以及自己的控件放进去即可。`View.BubbleMenu` 返回内容时会显示在选区旁边，输入法组字期间保持原样，同样的按钮放在里面会跟随所在的编辑器，不用设置 `Editor`：
 
 ```go
 marks := ui.ToolbarGroup{Children: []core.Node{

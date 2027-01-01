@@ -120,8 +120,9 @@ type View struct {
 	// an inline node's as a view in the line where the node stands.
 	NodeViews map[string]NodeView
 	// BubbleMenu is the app's content in an overlay over the selection's
-	// lines, shown while it returns one. A Toolbar in it follows this
-	// editor's session without naming it.
+	// lines, shown while it returns one. An input method's composition
+	// keeps the menu and its content as they were until it ends. A Toolbar
+	// in it follows this editor's session without naming it.
 	BubbleMenu func() core.Node
 	// BubbleMenuPlacement is its side, above when 0, and BubbleMenuOffset
 	// its gap.
@@ -2178,7 +2179,16 @@ func (v *rv) bubbleMenu() core.Node {
 	if placement == core.PlaceDefault {
 		placement = core.PlaceTop
 	}
-	shown := core.NewMemo(v.cx, func() bool { return v.p.BubbleMenu() != nil })
+	// Pinyin and other input methods compose each syllable, so following the app during a
+	// composition would hide and show the menu with every one; Tiptap's BubbleMenu waits too.
+	var wasShown bool
+	shown := core.NewMemo(v.cx, func() bool {
+		if v.composing.Get() != "" {
+			return wasShown
+		}
+		wasShown = v.p.BubbleMenu() != nil
+		return wasShown
+	})
 	return core.Presence{When: shown.Get, Then: func(cx *core.Scope) core.Node {
 		sessionKey.Provide(cx, func() *Session { v.rev.Get(); return v.s })
 		// As it goes, it keeps its content and place.
@@ -2256,7 +2266,7 @@ func (v *rv) bubbleMenu() core.Node {
 				return anchor
 			},
 			Children: []core.Node{core.Dynamic(func(*core.Scope) core.Node {
-				if stays() {
+				if stays() && v.composing.Get() == "" {
 					content = v.p.BubbleMenu()
 				}
 				return content
