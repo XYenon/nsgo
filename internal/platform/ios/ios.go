@@ -2585,18 +2585,23 @@ func (s *surface) apply(b *driver.MountBatch) {
 				wh.command(v, it)
 			}
 		case driver.ItemPictureInPicture:
+			cfg := *it.PictureInPicture()
 			if v.pip == nil {
-				v.pip = apple.NewPictureInPicture(0, v.report)
+				if cfg.VideoCall {
+					v.pip = apple.NewVideoCallPictureInPicture(s.native, v.report)
+				} else {
+					v.pip = apple.NewPictureInPicture(0, v.report)
+					if layer := v.pip.Layer(); layer != 0 {
+						// AVKit needs an inline source attached to a window. The content
+						// tree stays detached; a one-point layer is its system anchor.
+						layer.Send(selSetFrame, apple.Rect(0, 0, 1, 1))
+						s.native.Send(selLayer).Send(sel("addSublayer:"), layer)
+					}
+				}
 				v.pip.OnWake = s.wakePictureInPictures
 				s.pips = append(s.pips, v)
-				if layer := v.pip.Layer(); layer != 0 {
-					// AVKit needs an inline source attached to a window. The content
-					// tree stays detached; a one-point layer is its system anchor.
-					layer.Send(selSetFrame, apple.Rect(0, 0, 1, 1))
-					s.native.Send(selLayer).Send(sel("addSublayer:"), layer)
-				}
 			}
-			v.pip.Configure(*it.PictureInPicture())
+			v.pip.Configure(cfg)
 		case driver.ItemVideo:
 			if vh := videos.Load(); vh != nil {
 				vh.configure(v, it.Video())

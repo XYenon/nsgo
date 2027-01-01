@@ -23,6 +23,7 @@ type PictureInPictureConfig struct {
 	Duration      time.Duration // zero is a live stream
 	Position      time.Duration
 	Automatically bool
+	VideoCall     bool
 	Actions       []PictureInPictureAction
 }
 
@@ -34,6 +35,7 @@ func (c PictureInPictureConfig) Equal(other PictureInPictureConfig) bool {
 		c.Duration == other.Duration &&
 		c.Position == other.Position &&
 		c.Automatically == other.Automatically &&
+		c.VideoCall == other.VideoCall &&
 		slices.Equal(c.Actions, other.Actions)
 }
 

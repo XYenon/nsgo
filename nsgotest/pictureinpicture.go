@@ -16,6 +16,7 @@ type PictureInPictureConfig struct {
 	Duration      time.Duration // zero is a live stream
 	Position      time.Duration
 	Automatically bool
+	VideoCall     bool
 	Actions       []core.PictureInPictureAction
 }
 
@@ -27,6 +28,7 @@ func pictureInPictureConfig(c driver.PictureInPictureConfig) PictureInPictureCon
 		Duration:      c.Duration,
 		Position:      c.Position,
 		Automatically: c.Automatically,
+		VideoCall:     c.VideoCall,
 		Actions:       slices.Clone(c.Actions),
 	}
 }

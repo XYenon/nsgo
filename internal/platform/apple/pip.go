@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 	"github.com/nsgo-dev/nsgo/internal/driver"
 )
@@ -23,11 +24,16 @@ type PictureInPicture struct {
 
 	events                      atomic.Pointer[pipEvents]
 	controller, delegate, layer objc.ID
+	sourceView                  objc.ID // activeVideoCallSourceView attached to the window in video-call mode
+	videoCallVC, videoCallHost  objc.ID // AVPictureInPictureVideoCallViewController and its sample-buffer view
 	state                       driver.PictureInPictureState
 	automatic                   bool // the controller supports and has enabled automatic inline entry
 	backgroundStopped           bool // user or system stopped PiP since the app last entered foreground
 	snapshot                    atomic.Pointer[driver.PictureInPictureConfig]
-	custom, starting, closing   bool
+	custom, videoCall           bool
+	hasVideoCallFrame           bool
+	starting, closing           bool
+	restoring, stopping         bool
 	observing                   bool
 	closed                      func()
 	restoreTokens               []uint32
@@ -41,6 +47,8 @@ type pipEvents struct{ dispatch func(driver.Event) }
 
 var pipDelegates sync.Map // objc.ID -> *PictureInPicture
 var pipDelegateClass objc.Class
+var pipVideoCallViewClass objc.Class
+var pipSampleLayerClassIMP uintptr
 
 // cmTimeRange is CoreMedia's CMTimeRange. purego preserves its indirect
 // return ABI on both arm64 devices and x86_64 simulators.
@@ -62,6 +70,89 @@ func pictureInPictureSupported() bool {
 	}
 	cls := Class("AVPictureInPictureController")
 	return cls != 0 && objc.Send[bool](objc.ID(cls), sel("isPictureInPictureSupported"))
+}
+
+// newPiPVideoCallView mounts a UIView backed directly by
+// AVSampleBufferDisplayLayer inside container (AVPictureInPictureVideoCallViewController.view),
+// matching Apple's video-call PiP architecture so frames composite out of
+// process in the background without playback controls.
+func newPiPVideoCallView(container objc.ID) (view, layer objc.ID) {
+	if pipVideoCallViewClass == 0 {
+		cls := RegisterClass("NsgoPiPVideoCallView", Class("UIView"), nil, nil)
+		loadSuper()
+		meta := ClassOf(objc.ID(cls))
+		sampleLayerClass := uintptr(Class("AVSampleBufferDisplayLayer"))
+		pipSampleLayerClassIMP = purego.NewCallback(func(uintptr, uintptr) uintptr {
+			return sampleLayerClass
+		})
+		meta.AddMethod(sel("layerClass"), objc.IMP(pipSampleLayerClassIMP), "#@:")
+		pipVideoCallViewClass = cls
+	}
+	view = objc.ID(pipVideoCallViewClass).Send(sel("alloc")).Send(sel("initWithFrame:"), objc.Send[CGRect](container, sel("bounds")))
+	view.Send(sel("setUserInteractionEnabled:"), false)
+	view.Send(sel("setAutoresizingMask:"), uint(2|16)) // UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight
+	layer = view.Send(sel("layer")).Send(sel("retain"))
+	layer.Send(sel("setVideoGravity:"), NSString("AVLayerVideoGravityResizeAspect"))
+	container.Send(sel("addSubview:"), view)
+	return view, layer
+}
+
+// NewVideoCallPictureInPicture creates an iOS 15+ video-call PiP session using
+// AVPictureInPictureVideoCallViewController with an AVSampleBufferDisplayLayer
+// and a transparent activeVideoCallSourceView inserted into hostView. Falls
+// back to sample-buffer playback PiP if the video-call controller class is
+// unavailable.
+func NewVideoCallPictureInPicture(hostView objc.ID, dispatch func(driver.Event)) *PictureInPicture {
+	if runtime.GOOS != "ios" || television() || !pictureInPictureSupported() {
+		return NewPictureInPicture(0, dispatch)
+	}
+	vcClass := Class("AVPictureInPictureVideoCallViewController")
+	if vcClass == 0 {
+		return NewPictureInPicture(0, dispatch)
+	}
+	p := &PictureInPicture{custom: true, videoCall: true}
+	p.events.Store(&pipEvents{dispatch: dispatch})
+	p.snapshot.Store(&driver.PictureInPictureConfig{VideoCall: true})
+	p.state.Supported = true
+	bundle := objc.ID(Class("NSBundle")).Send(sel("mainBundle"))
+	modes := bundle.Send(sel("objectForInfoDictionaryKey:"), NSString("UIBackgroundModes"))
+	if modes == 0 || !objc.Send[bool](modes, sel("containsObject:"), NSString("audio")) {
+		p.fail("Picture in Picture requires apple.info.UIBackgroundModes: [audio]")
+		return p
+	}
+	registerPiPDelegate()
+	p.delegate = objc.ID(pipDelegateClass).Send(sel("new"))
+	pipDelegates.Store(p.delegate, p)
+
+	p.sourceView = objc.ID(Class("UIView")).Send(sel("alloc")).Send(sel("initWithFrame:"), Rect(0, 0, 1, 1))
+	p.sourceView.Send(sel("setUserInteractionEnabled:"), false)
+	p.sourceView.Send(sel("setOpaque:"), false)
+	p.sourceView.Send(sel("setBackgroundColor:"), objc.ID(0))
+	if hostView != 0 {
+		hostView.Send(sel("insertSubview:atIndex:"), p.sourceView, 0)
+	}
+
+	p.videoCallVC = objc.ID(vcClass).Send(sel("new"))
+	p.videoCallVC.Send(sel("setPreferredContentSize:"), CGSize{Width: 320, Height: 180})
+	p.videoCallHost, p.layer = newPiPVideoCallView(p.videoCallVC.Send(sel("view")))
+
+	source := objc.ID(Class("AVPictureInPictureControllerContentSource")).Send(sel("alloc")).Send(sel("initWithActiveVideoCallSourceView:contentViewController:"), p.sourceView, p.videoCallVC)
+	p.controller = objc.ID(Class("AVPictureInPictureController")).Send(sel("alloc")).Send(sel("initWithContentSource:"), source)
+	if source != 0 {
+		source.Send(sel("release"))
+	}
+	if p.controller == 0 {
+		p.fail("the system could not create a Picture in Picture controller")
+		p.release()
+		return p
+	}
+	p.controller.Send(sel("setDelegate:"), p.delegate)
+	p.controller.Send(sel("addObserver:forKeyPath:options:context:"), p.delegate, NSString("pictureInPicturePossible"), uint(1), uintptr(0))
+	p.observing = true
+	p.HoldAudio(driver.AudioSessionPlayback)
+	p.update()
+	p.report()
+	return p
 }
 
 // NewPictureInPicture creates a player-layer session. A nil layer creates
@@ -188,7 +279,18 @@ func (p *PictureInPicture) Configure(c driver.PictureInPictureConfig) {
 			p.controller.Send(auto, c.Automatically)
 			p.automatic = c.Automatically
 		}
-		if p.custom {
+		if p.videoCall {
+			if p.videoCallVC != 0 {
+				w, h := pipVideoCallContentSize(c.Size)
+				p.videoCallVC.Send(sel("setPreferredContentSize:"), CGSize{Width: w, Height: h})
+			}
+			if p.sourceView != 0 {
+				x, y, w, h := pipSourceRectBounds(c.SourceRect)
+				WithoutAnimation(func() {
+					p.sourceView.Send(sel("setFrame:"), Rect(x, y, w, h))
+				})
+			}
+		} else if p.custom {
 			p.configureTimebase(c)
 			p.controller.Send(sel("invalidatePlaybackState"))
 		}
@@ -230,10 +332,15 @@ func (p *PictureInPicture) Command(command uint32) {
 		}
 		p.state.Error = ""
 		p.backgroundStopped = false
+		p.restoring = false
+		p.stopping = false
 		p.starting = true
+		p.state.Transitioning = true
+		p.report()
 		p.controller.Send(sel("startPictureInPicture"))
 	case driver.PictureInPictureStop, driver.PictureInPictureDismiss:
 		if p.controller != 0 && (p.state.Active || p.starting) {
+			p.stopping = true
 			p.controller.Send(sel("stopPictureInPicture"))
 		}
 	}
@@ -252,7 +359,15 @@ func (p *PictureInPicture) Close(done func()) {
 		completePiPRestore(token, false)
 	}
 	p.restoreTokens = nil
+	if p.controller != 0 {
+		auto := sel("setCanStartPictureInPictureAutomaticallyFromInline:")
+		if runtime.GOOS == "ios" && !television() && objc.Send[bool](p.controller, sel("respondsToSelector:"), auto) {
+			p.controller.Send(auto, false)
+		}
+	}
+	p.automatic = false
 	if p.controller != 0 && (p.starting || p.state.Active) {
+		p.stopping = true
 		p.controller.Send(sel("stopPictureInPicture"))
 		return
 	}
@@ -275,11 +390,25 @@ func (p *PictureInPicture) release() {
 		p.delegate = 0
 	}
 	if p.layer != 0 {
-		if p.custom {
+		if p.custom && !p.videoCall {
 			p.layer.Send(sel("removeFromSuperlayer"))
 		}
 		p.layer.Send(sel("release"))
 		p.layer = 0
+	}
+	if p.videoCallHost != 0 {
+		p.videoCallHost.Send(sel("removeFromSuperview"))
+		p.videoCallHost.Send(sel("release"))
+		p.videoCallHost = 0
+	}
+	if p.videoCallVC != 0 {
+		p.videoCallVC.Send(sel("release"))
+		p.videoCallVC = 0
+	}
+	if p.sourceView != 0 {
+		p.sourceView.Send(sel("removeFromSuperview"))
+		p.sourceView.Send(sel("release"))
+		p.sourceView = 0
 	}
 	if p.timebase != 0 {
 		Release(p.timebase)
@@ -319,11 +448,19 @@ func registerPiPDelegate() {
 		{Cmd: sel("pictureInPictureControllerWillStartPictureInPicture:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if p := pipFor(self); p != nil {
 				p.backgroundStopped = false
+				p.restoring = false
+				p.stopping = false
 				p.starting = true
+				p.state.Transitioning = true
 				if p.closing {
+					p.stopping = true
 					p.controller.Send(sel("stopPictureInPicture"))
-				} else if p.custom {
-					p.wake()
+				} else {
+					p.report()
+					if p.custom {
+						p.Dirty()
+						p.wake()
+					}
 				}
 			}
 		}},
@@ -331,9 +468,11 @@ func registerPiPDelegate() {
 			if p := pipFor(self); p != nil {
 				p.backgroundStopped = false
 				p.starting = false
+				p.state.Transitioning = false
 				p.state.Active = true
 				p.state.Error = ""
 				if p.closing {
+					p.stopping = true
 					p.controller.Send(sel("stopPictureInPicture"))
 				} else {
 					if p.custom {
@@ -346,19 +485,31 @@ func registerPiPDelegate() {
 		}},
 		{Cmd: sel("pictureInPictureControllerDidStopPictureInPicture:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID) {
 			if p := pipFor(self); p != nil {
+				wasActive := p.state.Active
+				restoring := p.restoring
+				stopping := p.stopping
 				p.starting = false
+				p.restoring = false
+				p.stopping = false
+				p.state.Transitioning = false
 				p.state.Active = false
 				p.backgroundStopped = true
 				if p.closing {
 					p.release()
 				} else {
 					p.report()
+					if pipStopEmitsDismiss(wasActive, restoring, stopping, false) {
+						p.action("dismiss", 0, 0)
+					}
 					p.update()
 				}
 			}
 		}},
 		{Cmd: sel("pictureInPictureController:failedToStartPictureInPictureWithError:"), Fn: func(self objc.ID, _ objc.SEL, _ objc.ID, err objc.ID) {
 			if p := pipFor(self); p != nil {
+				p.restoring = false
+				p.stopping = false
+				p.state.Transitioning = false
 				p.fail(GoString(err.Send(sel("localizedDescription"))))
 				if p.closing {
 					p.release()
@@ -371,6 +522,7 @@ func registerPiPDelegate() {
 				callPiPBoolBlock(block, false)
 				return
 			}
+			p.restoring = true
 			token := holdPiPRestore(block)
 			p.restoreTokens = append(p.restoreTokens, token)
 			p.action("restore", 0, token)

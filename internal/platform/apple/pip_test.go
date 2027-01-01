@@ -424,3 +424,90 @@ func TestPictureInPictureTimebaseClampsPositionToDuration(t *testing.T) {
 		t.Fatalf("timebase time = %v, want clamped 5s", got)
 	}
 }
+
+func TestPictureInPictureTransitioningDismissAndVideoCallConfigure(t *testing.T) {
+	loadAVKit()
+	registerPiPDelegate()
+	var prefSize CGSize
+	var sourceFrame CGRect
+	var stops int
+	vcClass := RegisterClass("NsgoTestPiPVideoCallVC", Class("NSObject"), nil, []objc.MethodDef{
+		{Cmd: sel("setPreferredContentSize:"), Fn: func(_ objc.ID, _ objc.SEL, sz CGSize) { prefSize = sz }},
+	})
+	srcClass := RegisterClass("NsgoTestPiPSourceView", Class("NSObject"), nil, []objc.MethodDef{
+		{Cmd: sel("setFrame:"), Fn: func(_ objc.ID, _ objc.SEL, r CGRect) { sourceFrame = r }},
+	})
+	ctrlClass := RegisterClass("NsgoTestPiPDismissController", Class("NSObject"), nil, []objc.MethodDef{
+		{Cmd: sel("isPictureInPicturePossible"), Fn: func(objc.ID, objc.SEL) bool { return true }},
+		{Cmd: sel("stopPictureInPicture"), Fn: func(objc.ID, objc.SEL) { stops++ }},
+		{Cmd: sel("setDelegate:"), Fn: func(objc.ID, objc.SEL, objc.ID) {}},
+	})
+	var events []driver.PictureInPictureEvent
+	p := &PictureInPicture{
+		custom:      true,
+		videoCall:   true,
+		controller:  objc.ID(ctrlClass).Send(sel("new")),
+		videoCallVC: objc.ID(vcClass).Send(sel("new")),
+		sourceView:  objc.ID(srcClass).Send(sel("new")),
+		state:       driver.PictureInPictureState{Supported: true, Possible: true},
+	}
+	defer p.controller.Send(sel("release"))
+	defer p.videoCallVC.Send(sel("release"))
+	defer p.sourceView.Send(sel("release"))
+	p.events.Store(&pipEvents{dispatch: func(e driver.Event) { events = append(events, *e.Data.(*driver.PictureInPictureEvent)) }})
+	p.delegate = objc.ID(pipDelegateClass).Send(sel("new"))
+	pipDelegates.Store(p.delegate, p)
+	defer func() {
+		pipDelegates.Delete(p.delegate)
+		p.delegate.Send(sel("release"))
+	}()
+
+	p.Configure(driver.PictureInPictureConfig{
+		VideoCall:  true,
+		Size:       driver.Size{Width: 270, Height: 480},
+		SourceRect: driver.Bounds{Origin: driver.Point{X: 10, Y: 20}, Size: driver.Size{Width: 200, Height: 300}},
+	})
+	if prefSize != (CGSize{Width: 270, Height: 480}) {
+		t.Fatalf("preferredContentSize = %+v, want 270x480", prefSize)
+	}
+	if sourceFrame != Rect(10, 20, 200, 300) {
+		t.Fatalf("sourceView frame = %+v, want (10,20,200,300)", sourceFrame)
+	}
+
+	// willStart sets Transitioning=true, didStart clears it and sets Active=true.
+	p.delegate.Send(sel("pictureInPictureControllerWillStartPictureInPicture:"), p.controller)
+	if !p.state.Transitioning || p.state.Active {
+		t.Fatalf("after willStart: %+v", p.state)
+	}
+	p.delegate.Send(sel("pictureInPictureControllerDidStartPictureInPicture:"), p.controller)
+	if p.state.Transitioning || !p.state.Active {
+		t.Fatalf("after didStart: %+v", p.state)
+	}
+
+	// User close (didStop without restore or Stop command) emits "dismiss".
+	events = nil
+	p.delegate.Send(sel("pictureInPictureControllerDidStopPictureInPicture:"), p.controller)
+	sawDismiss := false
+	for _, ev := range events {
+		if ev.Action == "dismiss" {
+			sawDismiss = true
+		}
+	}
+	if !sawDismiss {
+		t.Fatalf("user close did not emit dismiss: %+v", events)
+	}
+
+	// Programmatic Dismiss command suppresses the user-dismiss callback.
+	p.delegate.Send(sel("pictureInPictureControllerDidStartPictureInPicture:"), p.controller)
+	events = nil
+	p.Command(driver.PictureInPictureDismiss)
+	if stops != 1 {
+		t.Fatalf("stops = %d, want 1", stops)
+	}
+	p.delegate.Send(sel("pictureInPictureControllerDidStopPictureInPicture:"), p.controller)
+	for _, ev := range events {
+		if ev.Action == "dismiss" {
+			t.Fatalf("programmatic dismiss emitted user dismiss action: %+v", events)
+		}
+	}
+}

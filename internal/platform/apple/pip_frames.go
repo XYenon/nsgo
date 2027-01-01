@@ -67,6 +67,10 @@ func (p *PictureInPicture) DrawFrame(tree objc.ID, scale float64) bool {
 	if p.closing || !p.custom || p.controller == 0 || !p.framePending {
 		return false
 	}
+	if !pipShouldDrawCustomFrame(p.videoCall, p.state.Active, p.starting, p.hasVideoCallFrame) {
+		p.framePending = false
+		return false
+	}
 	p.update()
 	if objc.Send[int](p.layer, sel("status")) == 2 { // AVQueuedSampleBufferRenderingStatusFailed
 		p.layer.Send(sel("flush"))
@@ -85,6 +89,9 @@ func (p *PictureInPicture) DrawFrame(tree objc.ID, scale float64) bool {
 	}
 	p.layer.Send(sel("enqueueSampleBuffer:"), sample)
 	Release(sample)
+	if p.videoCall {
+		p.hasVideoCallFrame = true
+	}
 	if now := time.Now(); !p.lastFrame.IsZero() {
 		p.state.FrameInterval = now.Sub(p.lastFrame)
 		p.lastFrame = now

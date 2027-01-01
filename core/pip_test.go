@@ -86,6 +86,29 @@ func TestPictureInPictureDismissAndActions(t *testing.T) {
 	}
 }
 
+func TestPictureInPictureVideoCallConfigPropagates(t *testing.T) {
+	var ref Ref
+	h := newHost(t, Size{Width: 300, Height: 400}, func(cx *Scope) Node {
+		return PictureInPicture{
+			Ref:       &ref,
+			TestID:    "pip-call",
+			VideoCall: true,
+			Size:      Size{Width: 480, Height: 270},
+		}
+	})
+	h.tree.SetEnvironment(Environment{OS: OSIOS})
+	b := h.commit()
+	var got *driver.PictureInPictureConfig
+	for i := range b.Items {
+		if b.Items[i].Kind == driver.ItemPictureInPicture {
+			got = b.Items[i].PictureInPicture()
+		}
+	}
+	if got == nil || !got.VideoCall || got.Size != (Size{Width: 480, Height: 270}) {
+		t.Fatalf("emitted PiP config = %+v, want VideoCall=true 480x270", got)
+	}
+}
+
 func TestPictureInPictureHasIndependentLayoutAndOwner(t *testing.T) {
 	var ref Ref
 	var visible *Signal[bool]

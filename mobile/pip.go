@@ -7,8 +7,10 @@ import "github.com/nsgo-dev/nsgo/core"
 // its scope ends the session. Unsupported platforms call OnState with
 // Supported=false.
 //
-// On iOS, AVKit renders the tree into sample buffers and accepts play, pause
-// and skip commands. On Android, the detached view tree mounts inside a
+// On iOS, AVKit renders the tree into sample buffers: playback mode accepts
+// play, pause and skip commands, while VideoCall mode uses
+// AVPictureInPictureVideoCallViewController without playback controls. On
+// Android, the detached view tree mounts inside a
 // full-window PiP container, scales to fit the PiP window, and exposes Actions
 // as native RemoteAction controls reported through OnAction.
 type PictureInPicture = core.PictureInPicture

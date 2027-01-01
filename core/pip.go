@@ -43,18 +43,22 @@ type PictureInPicture struct {
 	DurationFunc      func() time.Duration
 	Automatically     bool
 	AutomaticallyFunc func() bool
-	Actions           []PictureInPictureAction
-	ActionsFunc       func() []PictureInPictureAction
-	Children          []Node
-	Ref               *Ref
-	TestID            string
-	OnState           func(PictureInPictureState)
-	OnRestore         func()
-	OnDismiss         func()
-	OnAction          func(string)
-	OnPlay            func()
-	OnPause           func()
-	OnSkip            func(time.Duration)
+	// VideoCall selects the platform's video-call Picture in Picture mode when
+	// available (AVPictureInPictureVideoCallViewController on iOS 15+, without
+	// media playback controls).
+	VideoCall   bool
+	Actions     []PictureInPictureAction
+	ActionsFunc func() []PictureInPictureAction
+	Children    []Node
+	Ref         *Ref
+	TestID      string
+	OnState     func(PictureInPictureState)
+	OnRestore   func()
+	OnDismiss   func()
+	OnAction    func(string)
+	OnPlay      func()
+	OnPause     func()
+	OnSkip      func(time.Duration)
 }
 
 func normalizePictureInPictureSize(size Size) Size {
@@ -79,6 +83,7 @@ func (p PictureInPicture) mountIn(t *Tree, cx *Scope, parent *node) {
 			Position:      max(p.Position, 0),
 			Duration:      max(p.Duration, 0),
 			Automatically: p.Automatically,
+			VideoCall:     p.VideoCall,
 			Actions:       slices.Clone(p.Actions),
 		},
 		state:   p.OnState,
