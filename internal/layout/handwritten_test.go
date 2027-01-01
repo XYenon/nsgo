@@ -334,6 +334,32 @@ func TestSafeAlignment(t *testing.T) {
 	})
 }
 
+func TestFlexWrapFractionalGap(t *testing.T) {
+	// At 1.1x scale, (32*1.1 + 32*1.1) + 2*1.1 rounds 1 ULP below
+	// 32*1.1 + (32*1.1 + 2*1.1). flexCollectLines must sum items and gaps
+	// in the same order as flexLongestLine so an auto-sized wrapped row does
+	// not wrap its second item onto a new line.
+	const scale float32 = 1.1
+	btn := float32(32) * scale
+	gap := float32(2) * scale
+	a := newLeaf(Style{Size: pxSize(btn, btn)})
+	b := newLeaf(Style{Size: pxSize(btn, btn)})
+	actions := newNode(Style{
+		FlexWrap: Wrap,
+		Gap:      Size[Length]{Width: Px(gap), Height: Px(gap)},
+		MaxSize:  Size[Length]{Width: Percent(1), Height: Auto},
+	}, a, b)
+	spacer := newLeaf(Style{FlexGrow: 1, MinSize: Size[Length]{Width: Px(0), Height: Auto}})
+	bar := newNode(Style{
+		FlexWrap: Wrap,
+		Size:     Size[Length]{Width: Px(300), Height: Auto},
+	}, spacer, actions)
+	computeLayout(bar, definiteSpace(300))
+	if a.layout().Location.Y != b.layout().Location.Y {
+		t.Fatalf("wrapped items onto separate lines: a=%+v b=%+v actions=%+v", a.layout(), b.layout(), actions.layout())
+	}
+}
+
 func TestOofHoisting(t *testing.T) {
 	leafStyle := func(w, h float32) Style { return Style{Size: pxSize(w, h)} }
 	pt := func(x, y float32) Point[float32] { return Point[float32]{x, y} }

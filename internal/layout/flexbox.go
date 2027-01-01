@@ -1080,17 +1080,14 @@ func flexCollectLines(c *flexConstants, available Size[AvailableSpace], items []
 	for len(items) > 0 {
 		// Find the index of the first item of the next line, or the end if
 		// all the remaining items fit on this line.
-		var lineLength float32
+		var itemsLength float32
 		index := len(items)
 		for i := range items {
-			// Gaps only occur between items, so the first item on the line
-			// adds none.
-			var gapContribution float32
-			if i != 0 {
-				gapContribution = gap
-			}
-			lineLength += items[i].hypotheticalOuterSize.main(c.dir) + gapContribution
-			if lineLength > limit && i != 0 {
+			itemsLength += items[i].hypotheticalOuterSize.main(c.dir)
+			// Sum items before adding gaps, matching flexLongestLine and
+			// flexIntrinsicMainSize so an auto-sized wrapped container does not
+			// wrap its last item on a 1-ULP float32 difference.
+			if i != 0 && itemsLength+flexSumAxisGaps(gap, i+1) > limit {
 				index = i
 				break
 			}
