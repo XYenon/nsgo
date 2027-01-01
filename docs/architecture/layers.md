@@ -132,6 +132,7 @@ nsgo
 │   ├── internal/syslocale               The user's locale, shared by core and the backends, with no backend dependency
 │   ├── internal/syswait                 Bounded waits for system services that can hang, and when the process's apps end
 │   ├── internal/webload                 Web loader startup timing marks, with no backend dependency
+│   ├── internal/webworker               The app's module in a dedicated Web Worker, with no backend dependency
 │   ├── internal/mimeinfo                Fixed extension/MIME table shared by the tool and runtime
 │   ├── internal/brotli                  Decoder-only Brotli subset for WOFF2 fonts, with no net/http dependency
 │   ├── internal/keystroke               Shortcut stroke splitting shared by the tool, base/terminal and runtime

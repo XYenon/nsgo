@@ -115,6 +115,30 @@ web:
 
 The launch background sets the manifest's `theme_color` and `background_color` and the page's `<meta name="theme-color">`. With `appearance: dark`, `launch_screen.dark.background` overrides `launch_screen.background`; with `appearance: light`, only the base background applies. Without a configured background, a pinned appearance uses black for dark or white for light. With automatic appearance, the manifest uses the base background and the page emits light and dark `media` variants if the backgrounds differ.
 
+## Workers
+
+`web.StartWorker` starts the app's module again in a dedicated Web Worker, reusing the compiled module, and returns a `web.Port` once the worker is ready. The worker's `main` reads the role with `web.WorkerRole` and answers through `web.Parent`:
+
+```go
+func main() {
+	if web.WorkerRole() == "store" {
+		p := web.Parent()
+		for msg := range p.Messages() {
+			p.Post(handle(msg))
+		}
+		return
+	}
+	// The page.
+	p, err := web.StartWorker(ctx, "store")
+	...
+}
+```
+
+- Messages are byte slices, copied on the way, in the order they were posted.
+- The worker shares nothing with the page but the module: memory, globals and goroutines are its own, and it has no document.
+- `StartWorker` waits until the worker calls `Parent`. Off the web it returns `errors.ErrUnsupported`.
+- `Port.Close` terminates the worker from the page, or stops it from inside. `Port.Err` says why a port closed.
+
 ## Web storage
 
 Storage uses `localStorage`, 5 MiB. For up to 64 MiB, use IndexedDB:

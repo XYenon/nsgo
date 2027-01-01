@@ -15,7 +15,7 @@ Apps import public packages; `internal/` is module-private ([boundaries](#bounda
 | `nsgo`, `core`, `geometry` | `Run`/`NewView`, elements, styles, Tailwind, themes, reactive graph, services, tree, layout, text and runtime-free geometry/colors |
 | `base`, `base/*` | Unstyled controls, `datatable`, `dock`, `plot`, `toast`, `dragdrop`, `commitgraph`, `camera`, `flow`, `textview`, `editor`, `diff`, `richeditor`, `terminal` |
 | `ui`, `ui/*` | Styled components on `base`, `chat`, `filepicker` and styled editor/diff/graph/flow/richeditor/terminal packages |
-| `mobile`, `desktop`, `web` | Mobile tab bar, desktop windows/menus/drags and browser `Head` metadata |
+| `mobile`, `desktop`, `web` | Mobile tab bar, desktop windows/menus/drags, and browser `Head` metadata and workers |
 | `gpu`, `gpu/headless` | 3D rendering, WGSL compute and ray queries on native GPUs, WebGPU/WebGL 2 and software |
 | `i18n`, `icons/lucide`, `image/svg` | Locale catalogs, CLDR formatting/collation, Lucide icons and static SVG rasterizer |
 | `audio/*`, `microphone`, `camera`, `screencapture` | Sounds, players, `stream`, `sequence`, experimental `voice` 3A, input recording, camera frames and display/window capture |

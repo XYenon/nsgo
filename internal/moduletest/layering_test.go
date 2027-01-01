@@ -89,6 +89,7 @@ var layers = []struct {
 	// The user's locale comes from Foundation through purego on Apple platforms, kernel32 through syscall on Windows and navigator on the web, so core answers it in a process that links no backend.
 	{"internal/syslocale", nil},
 	{"internal/webload", nil},
+	{"internal/webworker", nil},
 	// The contract between the nsgo tool and its plugins is the standard library's JSON alone.
 	{"toolplugin", nil},
 	{"internal/cldr/", nil},
@@ -205,7 +206,7 @@ var layers = []struct {
 	{"base/", []string{"core", "base/", "i18n", "internal/colorspace", "internal/mdlist"}},
 	{"mobile/locales", []string{"core", "i18n"}},
 	{"mobile", []string{"core"}},
-	{"web", []string{"core", "internal/webload"}},
+	{"web", []string{"core", "internal/webload", "internal/webworker"}},
 	// Audio holds iOS's audio session for a library's own output beside the backends' players.
 	{"audio", []string{"core", "internal/audiosession"}},
 	{"audio/stream", []string{"audio", "systemproxy"}},
