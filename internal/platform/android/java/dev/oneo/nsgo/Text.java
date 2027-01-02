@@ -169,6 +169,14 @@ final class Text {
         return Typeface.create(name, Typeface.NORMAL);
     }
 
+    /** Resolves a generic family name to an installed system family name for diagnostics (Decoders). */
+    static String resolvedGenericFamily(String generic) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            return Api29.resolvedGenericFamily(generic);
+        }
+        return (generic == null || generic.isEmpty()) ? FontFallback.SANS_SERIF : generic;
+    }
+
     private static Typeface legacyAppFace(String name, int weight, boolean italic, String variations) {
         List<Face> faces = fonts.get(name.toLowerCase(Locale.ROOT));
         if (faces == null || faces.isEmpty()) return null;
@@ -244,6 +252,45 @@ final class Text {
     /** Isolated API 29+ CustomFallbackBuilder and SystemFonts integration so API 28 never verifies these classes. */
     private static final class Api29 {
         private static volatile Map<String, FontFamily> systemIndex;
+        private static volatile Map<String, String> systemNames;
+
+        static String resolvedGenericFamily(String generic) {
+            return FontFallback.resolveGenericFamily(generic, systemFamilyNames());
+        }
+
+        private static List<String> readFontNames(Font font) {
+            List<String> names = Collections.emptyList();
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    names = FontFallback.readFamilyNames(Api31.buffer(font), font.getTtcIndex());
+                } catch (RuntimeException ignored) {
+                    names = Collections.emptyList();
+                }
+            }
+            if (names.isEmpty() && font.getFile() != null) {
+                names = FontFallback.readFamilyNames(font.getFile(), font.getTtcIndex());
+            }
+            return names;
+        }
+
+        private static Map<String, String> systemFamilyNames() {
+            Map<String, String> existing = systemNames;
+            if (existing != null) return existing;
+            synchronized (Api29.class) {
+                if (systemNames != null) return systemNames;
+                Map<String, String> built = new HashMap<>();
+                Set<Font> available = SystemFonts.getAvailableFonts();
+                if (available != null) {
+                    for (Font font : available) {
+                        for (String name : readFontNames(font)) {
+                            built.putIfAbsent(name.toLowerCase(Locale.ROOT), name);
+                        }
+                    }
+                }
+                systemNames = built;
+                return built;
+            }
+        }
 
         static Object fontFromAsset(AssetManager assets, String path, int weight, boolean italic, String variations) {
             try {
@@ -372,17 +419,7 @@ final class Text {
                 Set<Font> available = SystemFonts.getAvailableFonts();
                 if (available != null) {
                     for (Font font : available) {
-                        List<String> names = Collections.emptyList();
-                        if (Build.VERSION.SDK_INT >= 31) {
-                            try {
-                                names = FontFallback.readFamilyNames(Api31.buffer(font), font.getTtcIndex());
-                            } catch (RuntimeException ignored) {
-                                names = Collections.emptyList();
-                            }
-                        }
-                        if (names.isEmpty() && font.getFile() != null) {
-                            names = FontFallback.readFamilyNames(font.getFile(), font.getTtcIndex());
-                        }
+                        List<String> names = readFontNames(font);
                         if (names.isEmpty()) continue;
                         FontStyle st = font.getStyle();
                         long styleKey = (((long) st.getWeight()) << 32) | (st.getSlant() & 0xffffffffL);
@@ -566,9 +603,9 @@ final class Text {
             underlineOffset = in.readFloat() * density;
         }
 
-        /** TextNode positions underlines below descending glyphs and draws styled strikes. */
+        /** TextNode draws all underlines and strikethroughs so they clear descenders and cross padding spacers. */
         boolean drawsDecoration() {
-            return underline || lineThrough && (decorationStyle > Protocol.DECORATION_SOLID || (decorationColor >>> 24) != 0 || thickness > 0);
+            return underline || lineThrough;
         }
 
         Typeface typeface() {
@@ -580,10 +617,14 @@ final class Text {
             return size > 0 ? letterSpacing / size : 0;
         }
 
-        /** The paint flags of the decoration, over the other bits of flags. */
+        /** The paint flags of a text run, with decorations left to TextNode. */
         int paintFlags(int flags) {
+            return flags & ~(Paint.UNDERLINE_TEXT_FLAG | Paint.STRIKE_THRU_TEXT_FLAG);
+        }
+
+        /** The paint flags of an editable field, which TextNode does not decorate. */
+        int fieldPaintFlags(int flags) {
             flags &= ~(Paint.UNDERLINE_TEXT_FLAG | Paint.STRIKE_THRU_TEXT_FLAG);
-            if (drawsDecoration()) return flags;
             if (underline) flags |= Paint.UNDERLINE_TEXT_FLAG;
             if (lineThrough) flags |= Paint.STRIKE_THRU_TEXT_FLAG;
             return flags;

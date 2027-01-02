@@ -76,7 +76,7 @@ cx.WriteClipboardFiles([]string{exported}, func(err error) {
 })
 ```
 
-- On macOS and Windows, `ReadClipboardItems` and `WriteClipboardItems` save and restore every format on the clipboard; `ClipboardChangeCount` detects a new copy.
+- On macOS, Windows and Linux, `ReadClipboardItems` and `WriteClipboardItems` save and restore every format on the clipboard; `ClipboardChangeCount` detects a new copy.
 - On Linux, `SetPrimarySelection` and `ReadPrimarySelection` read and write the X11/Wayland primary selection's text without touching the regular clipboard. Check `cx.Env().PrimarySelection()` before using it; on other platforms it is false, writes are no-ops and reads answer `""`. `cx.Env().PrimaryPaste()` reports the desktop's middle-click primary-paste preference (GtkSettings' `gtk-enable-primary-paste`, which GNOME turns off by default and NSGo follows live). In headless tests, opt in with `nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, PrimarySelection: true, PrimaryPaste: true})` and inspect `App.PrimarySelection`.
 
 ## Opening links and files
@@ -106,7 +106,7 @@ cx.Share(core.ShareOptions{
 
 - `mobile.OnShared` receives what other apps share to yours, including `SharedItem.Subject` alongside shared text when provided ([incoming shares](building/integration.md#incoming-shares-on-ios)).
 - On desktops, `desktop.RevealFile` shows a file in Finder or Explorer, and `desktop.TrashFile` moves it to the Trash.
-- `desktop.QuickLook` previews files on macOS, Windows and GNOME:
+- `desktop.QuickLook` previews files on macOS, Windows and Linux (GNOME Sushi or KDE D-Bus previewers):
 
 ```go
 if desktop.CanQuickLook(cx) {
@@ -160,7 +160,7 @@ cx.OnQuit(func(ctx context.Context) { saveDraft(ctx) })
 - `desktop.FrontmostApp` says which app is in front, for desktop pets and time trackers.
 - `cx.Env().DeviceName()` and `DeviceModel()` identify the device.
 - `cx.Env().DisplayServer()` reports `"x11"` or `"wayland"` from GDK's display on Linux, and is empty elsewhere.
-- `core.NativeRuntime()` reports the UI font, generic font matches, fontconfig and HarfBuzz versions, and image decoders such as glycin's formats or why it is off, for an app's diagnostics. Windows reports the WIC decoders installed, macOS and iOS the formats ImageIO reads and Android those `ImageDecoder` reads, and none of them reports fonts; other targets report nothing yet.
+- `core.NativeRuntime()` reports the text and shaping engine, UI and generic font matches (plus fontconfig and HarfBuzz versions on Linux), and image decoders with their supported formats or why a decoder is off, for an app's diagnostics across macOS, iOS, tvOS, watchOS (CoreText and ImageIO), Windows (DirectWrite and WIC), Linux (Pango and glycin), Android (`Typeface` and `ImageDecoder`), and the web (browser text and codecs); other targets report nothing yet.
 - `cx.Env().HardwareConcurrency()` and `DeviceMemoryGB()` report logical CPU cores and approximate RAM in GiB (from `navigator` on the web, 0 when absent, and native equivalents elsewhere).
 - `cx.Env().ThermalState()` and `LowPowerMode()` help an app ease its work.
 - `cx.OnMemoryPressure` runs on the engine goroutine when the system warns that memory is short (`core.MemoryPressureWarning` or `core.MemoryPressureCritical`), until the scope ends. After all handlers return, NSGo drops its own rebuildable caches (unkept image caches and idle decoded sounds) and returns unused heap memory with `runtime/debug.FreeOSMemory`:
