@@ -1357,6 +1357,12 @@ func (t *Tree) updateList(v *node) bool {
 	count := st.count
 	first, last, ok, stickies := st.window()
 	held := t.heldRows(ln, count)
+	pinFirst, pinLimit := st.unmeasuredPinRow()
+	for i := pinFirst; i < pinLimit; i++ {
+		if !ok || i < first || i > last {
+			held = append(held, i)
+		}
+	}
 	keepFirst, keepLast, keepRows := first, last, ok
 	if ln.spec.RetainNearbyRows && st.viewport > 0 {
 		at, margin := st.naturalOffset(), st.overscan()+st.viewport*listRetain
@@ -1416,8 +1422,8 @@ func (t *Tree) updateList(v *node) bool {
 		ln.byIndex[i] = c
 		t.work.ListBinds++
 	}
-	// What shows binds now: the viewport, just ahead of it and the sticky
-	// rows. The rest of the window waits, and binds nearest the leading
+	// Bind the pinned row, sticky rows and what shows or is just ahead.
+	// The rest of the window waits, and binds nearest the leading
 	// edge first as the commit's pace allows, then on the next frames.
 	ln.waiting = ln.waiting[:0]
 	if ok {
@@ -1426,7 +1432,7 @@ func (t *Tree) updateList(v *node) bool {
 			if _, has := ln.byIndex[i]; has || i >= count {
 				continue
 			}
-			if st.overlaps(i, start, end) {
+			if i >= pinFirst && i < pinLimit || st.overlaps(i, start, end) {
 				bind(i)
 			} else {
 				ln.waiting = append(ln.waiting, i)

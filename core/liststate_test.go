@@ -159,6 +159,28 @@ func TestListStateSplicesAndPins(t *testing.T) {
 	}
 }
 
+func TestListPinWaitsForTheWholeTargetRow(t *testing.T) {
+	l := testList(100, 50, 200)
+	l.setColumns(2)
+	for i := 20; i < 36; i++ {
+		if i != 21 {
+			l.measured(i, 50)
+		}
+	}
+	l.pin = &listPin{index: 20, viewOffset: -75}
+	l.jump(l.targetOffset(l.pin))
+	l.followPin(0)
+	if !l.viewportMeasured() || l.pin == nil {
+		t.Fatal("the viewport is measured but the second column of the target row is not")
+	}
+	anchor := l.measured(21, 150)
+	l.offset += anchor
+	l.followPin(anchor)
+	if l.pin != nil || l.offset-l.itemAt(20) != 75 {
+		t.Errorf("after both columns measured: pin=%+v offset=%v, want no pin and 75", l.pin, l.offset-l.itemAt(20))
+	}
+}
+
 // An item between two changes, which one splice replaces, keeps its measurement, and as the first visible item its place on screen.
 func TestListStateSpliceKeepsAnItemBetweenTwoChanges(t *testing.T) {
 	l := testList(100, 50, 400)

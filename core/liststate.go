@@ -1308,7 +1308,7 @@ func (s *listState) movedTo(at Points, settled bool, now time.Time) {
 	}
 }
 
-// followPin is how a pinned list follows its target after measurements: by is a scroll to add to the anchoring one, to an animated scroll's new target, which replaces the anchoring scroll. The pin ends once the list is there and every item in the viewport is measured.
+// followPin is how a pinned list follows its target after measurements: by is a scroll to add to the anchoring one, to an animated scroll's new target, which replaces the anchoring scroll. The pin ends once the list is there and both its target row and the viewport are measured.
 //
 // An animated scroll is sent its target again whenever the list anchors, even when the target is where it was: the platform eases to an absolute offset, and a scroll by on the way lands only where the platform carries the ease along with it. Sent as a new target, the anchoring is in the offset the ease ends at on every platform (#2719).
 func (s *listState) followPin(anchored Points) (by Points, to Points, retarget bool) {
@@ -1329,10 +1329,25 @@ func (s *listState) followPin(anchored Points) (by Points, to Points, retarget b
 		s.jump(target)
 	}
 	p.at = target
-	if s.viewportMeasured() {
+	if first, limit := s.unmeasuredPinRow(); first == limit && s.viewportMeasured() {
 		s.pin = nil
 	}
 	return d, 0, false
+}
+
+// A saved offset into a tall row can put its estimate entirely above
+// the viewport. Measure the whole row: any column can set its height.
+func (s *listState) unmeasuredPinRow() (first, limit int) {
+	p := s.pin
+	if p == nil || p.end || p.animating || s.count == 0 || s.viewport <= 0 {
+		return 0, 0
+	}
+	r := s.rowOf(min(p.index, s.count-1))
+	first, limit = s.rowStart(r), s.rowStart(r+1)
+	if slices.ContainsFunc(s.sizes[first:limit], isNaN) {
+		return first, limit
+	}
+	return 0, 0
 }
 
 func (s *listState) viewportMeasured() bool {

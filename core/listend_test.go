@@ -97,6 +97,41 @@ func TestListPositionRestores(t *testing.T) {
 	}
 }
 
+// The saved offset can put a still-estimated row above the viewport,
+// even outside overscan. The next visible row is not the scroll target.
+func TestListPositionRestoresInsideTallRow(t *testing.T) {
+	const target = 40
+	for _, offset := range []core.Points{49, 51, 170, 550} {
+		t.Run(fmt.Sprint(offset), func(t *testing.T) {
+			var ref core.Ref
+			var count *core.Signal[int]
+			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+				count = core.NewSignal(cx, 0)
+				return core.List{
+					Ref: &ref, EstimatedSize: 50, Count: count.Get,
+					Style: core.Style{Height: core.Pt(400)},
+					Row: func(_ *core.Scope, row core.ListRow) core.Node {
+						return core.View{StyleFunc: func() core.Style {
+							if row.Index() == target {
+								return core.Style{Height: core.Pt(600)}
+							}
+							return core.Style{Height: core.Pt(80)}
+						}}
+					},
+				}
+			}, nsgotest.Size(200, 400), nsgotest.ViewPacing())
+			app.Post(func() {
+				count.Set(200)
+				ref.ScrollToIndexAt(target, 0, -offset, false)
+			})
+			app.Settle()
+			if p, ok := ref.ListPosition(); !ok || p.Index != target || p.Offset != offset {
+				t.Fatalf("restored %+v (ok=%v), want row %d offset %v", p, ok, target, offset)
+			}
+		})
+	}
+}
+
 // An end-aligned list keeps at its end as rows go, and follows it again
 // once scrolled back there.
 func TestListAlignedToItsEndShrinksAndFollowsAgain(t *testing.T) {
